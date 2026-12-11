@@ -24,6 +24,6 @@ EXPOSE 8000
 # HTTP proxy limit -- it must stay comfortably above
 # MAX_SYNC_LECTURE_DURATION_SECONDS (ingestion runs synchronously
 # in-request), or gunicorn will kill the worker mid-pipeline on any lecture
-# near that length. If you put Nginx/Caddy in front on the Oracle instance,
+# near that length. If you put Nginx/Caddy in front of this,
 # its proxy_read_timeout needs the same headroom.
 CMD ["./entrypoint.sh"]

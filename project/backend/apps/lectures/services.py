@@ -3,6 +3,7 @@ Service layer between the Django views and the pipeline. Keeps views thin
 and keeps every pipeline touchpoint in one file per concern.
 """
 import shutil
+import threading
 from pathlib import Path
 
 from django.conf import settings
@@ -72,7 +73,7 @@ def ingest_lecture(lecture: Lecture, file_path: Path) -> None:
         lecture.num_chunks = len(chunks)
 
         # Copy the pipeline's on-disk transcript into Postgres (Supabase)
-        # so it survives independently of the Oracle instance's local disk
+        # so it survives independently of the server's local disk
         # -- the audio file and Chroma index stay local-only (see
         # settings.py), but this small piece of text is the one thing from
         # ingestion worth being durable off-box. Best-effort: a missing
@@ -108,3 +109,25 @@ def delete_lecture_data(lecture: Lecture) -> None:
         client.delete_collection(name=lecture.lecture_id)
     except Exception:
         pass
+
+
+# Stops two requests that arrive together from both embedding the same
+# lecture, which would store every chunk twice. A process-level lock is
+# enough because the app runs as a single worker with several threads.
+_index_lock = threading.Lock()
+
+
+def ensure_lecture_index(lecture: Lecture) -> None:
+    """
+    Rebuild a lecture's vector index from its stored transcript if it's gone.
+
+    The Chroma index lives on local disk, and hosts such as Render's free
+    tier wipe that disk on every restart or sleep. The transcript is in the
+    database, so it's the durable copy the index can be recreated from.
+    """
+    if not lecture.transcript:
+        return
+
+    with _index_lock:
+        if not vectorstore.get_all_chunks(lecture.lecture_id):
+            vectorstore.ingest_transcript(lecture.transcript, lecture.lecture_id)

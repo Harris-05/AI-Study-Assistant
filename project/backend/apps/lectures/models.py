@@ -60,7 +60,7 @@ class Lecture(models.Model):
     # actually needs to survive in Supabase -- the raw audio/video file
     # stays local-only (see settings.py's note on Supabase Storage), but
     # the transcript is small, is the whole point of the app, and this way
-    # it's durable in Postgres even if the Oracle instance's disk is ever
+    # it's durable in Postgres even if the server's disk is ever
     # lost, without needing a bucket at all.
     transcript = models.TextField(blank=True)
 

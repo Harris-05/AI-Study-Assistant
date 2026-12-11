@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from apps.common.pipeline_bridge import pipeline_chat, pipeline_config
 from apps.common.throttles import ChatRateThrottle
 from apps.lectures.models import Lecture
+from apps.lectures.services import ensure_lecture_index
 from .models import ChatMessage
 from .serializers import AskSerializer, ChatMessageSerializer
 
@@ -63,6 +64,7 @@ class LectureChatView(APIView):
         history = [{"question": m.question, "answer": m.answer} for m in reversed(recent)]
 
         try:
+            ensure_lecture_index(lecture)
             result = pipeline_chat.ask(lecture.lecture_id, question, history=history)
         except Exception as exc:
             logger.error(f"Chat failed for lecture '{lecture_id}': {exc}")

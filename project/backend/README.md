@@ -26,16 +26,12 @@ generate quizzes, instead of using the CLI.
 |---|---|---|
 | User accounts, sessions | Supabase Auth | not touched by Django at all |
 | Lecture/chat/quiz metadata | Supabase Postgres (`DATABASE_URL`) | durable, survives redeploys |
-| Original uploaded audio/video | Supabase Storage (`SUPABASE_S3_BUCKET`), or local disk if unset | durable, browsable object storage |
-| Transcripts, Chroma vector index, ffmpeg temp files | Local disk (`MEDIA_ROOT`) on the Oracle Cloud instance | Chroma is embedded — always local to the process; put `MEDIA_ROOT` on a persistent OCI Block Volume so it survives container restarts |
+| Transcripts, quizzes, notes | Supabase Postgres | the durable copy of every lecture |
+| Original uploaded audio/video, Chroma vector index, ffmpeg temp files | Local disk (`MEDIA_ROOT`) | temporary: Render's free tier wipes it on every restart or sleep |
 
-This replaces the earlier Render-based design, whose free tier wiped its
-entire local filesystem (SQLite DB, uploads, Chroma index) on every
-redeploy/restart/idle spin-down. Because metadata now lives in Supabase and
-the Oracle instance's disk is a real persistent volume (not ephemeral), that
-failure mode no longer applies — the only thing that still needs to survive
-on the box itself is the Chroma index + raw transcripts, which now live on a
-mounted volume (see `docker-compose.yml`).
+The index is rebuilt from the stored transcript the next time it's needed
+(`ensure_lecture_index` in `apps/lectures/services.py`). The original
+recording is not kept across restarts, and nothing needs it after ingestion.
 
 ## Authentication
 
@@ -119,88 +115,42 @@ token returns `401` with `code: "request_error"`.
 - CORS locked to `CORS_ALLOWED_ORIGINS` (your deployed frontend's URL)
 - Security headers (HSTS, secure cookies, SSL redirect) auto-enabled when `DJANGO_DEBUG=false`
 
-## Deploying: Supabase + Oracle Cloud
+## Deploying: Supabase + Render
 
-### 1. Supabase project (5–10 min)
+### 1. Supabase project
 
 1. Create a project at supabase.com.
-2. **Database** — Project Settings → Database → Connection string → copy the
-   pooled "Transaction" URI (port `6543`) into `DATABASE_URL`.
-3. **Auth** — Project Settings → API → copy the **Project URL** into
-   `SUPABASE_URL` for both the backend and frontend `.env` (this is what
-   the backend verifies session tokens against — see "Authentication"
-   below). Under API Keys, copy the **Publishable key** into the frontend's
-   `VITE_SUPABASE_PUBLISHABLE_KEY`. Leave the backend's
-   `SUPABASE_JWT_SECRET` blank unless the project still shows a legacy JWT
-   Secret (Project Settings → JWT Keys) that you haven't migrated off yet.
-   In Authentication → Providers, email/password is on by default; turn
-   "Confirm email" off if you want signups to log straight in during
-   testing.
-4. **Storage** (optional but recommended) — create a private bucket, e.g.
-   `lecture-uploads`. Storage → Settings gives you the S3-compatible
-   endpoint for `SUPABASE_S3_ENDPOINT_URL`; Storage → Access Keys (or
-   Project Settings → API, "S3 Access Keys") gives you
-   `SUPABASE_S3_ACCESS_KEY_ID` / `SUPABASE_S3_SECRET_ACCESS_KEY`. Leave
-   `SUPABASE_S3_BUCKET` unset to keep original uploads on the Oracle
-   instance's local disk instead.
-5. Run migrations against Supabase once, from anywhere with `DATABASE_URL`
-   set (locally, or from the Oracle instance in step 2 below):
-   `python manage.py migrate`.
+2. **Database**: Connect → copy the "Transaction pooler" URI (port `6543`)
+   into `DATABASE_URL`.
+3. **Auth**: copy the **Project URL** into `SUPABASE_URL` for backend and
+   frontend, and the **Publishable key** into the frontend's
+   `VITE_SUPABASE_PUBLISHABLE_KEY`. Leave `SUPABASE_JWT_SECRET` blank unless
+   the project still uses the legacy JWT secret.
 
-### 2. Oracle Cloud compute instance (OCI)
+Free Supabase projects are paused after a period of inactivity. If logins
+suddenly fail, resume the project in the dashboard.
 
-Any shape works; the **Always Free Ampere A1** (ARM, 4 OCPU/24GB) tier is
-enough for this and costs nothing.
+### 2. Backend on Render
 
-1. Create the instance (Ubuntu 22.04+ image), attach a **Block Volume** for
-   persistent lecture data (transcripts + Chroma index), and open port
-   `443`/`80` (and `22` for SSH) in its **Security List / Network Security
-   Group**.
-2. SSH in, install Docker + the compose plugin:
-   ```bash
-   curl -fsSL https://get.docker.com | sudo sh
-   sudo usermod -aG docker $USER   # re-login after this
-   ```
-3. Mount the block volume at, e.g., `/data` (format it first if it's new —
-   OCI's console walks through this), then clone this repo and configure:
-   ```bash
-   git clone <your-repo-url> lecture-companion && cd lecture-companion
-   cp backend/.env.example backend/.env
-   # edit backend/.env: DATABASE_URL, SUPABASE_*, ELEVENLABS_API_KEY,
-   # GOOGLE_API_KEY, DJANGO_SECRET_KEY, DJANGO_DEBUG=false,
-   # DJANGO_ALLOWED_HOSTS / PUBLIC_HOSTNAME, CORS_ALLOWED_ORIGINS
-   ```
-4. Build and run (see `docker-compose.yml` at the repo root):
-   ```bash
-   docker compose up -d --build
-   ```
-   The entrypoint (`entrypoint.sh`) runs `manage.py migrate` automatically
-   on every start, then launches gunicorn on `:8000`.
-5. Put TLS in front of it — either:
-   - **Nginx + certbot** on the same instance, reverse-proxying `/` to a
-     static build of `frontend/` and `/api/` (and `/media/`, if you skip
-     Supabase Storage) to `127.0.0.1:8000`, with `proxy_read_timeout`
-     comfortably above `MAX_SYNC_LECTURE_DURATION_SECONDS`; or
-   - A **Cloudflare Tunnel**, which avoids opening inbound ports at all and
-     handles TLS for you.
-6. Once you have a domain, set `PUBLIC_HOSTNAME` in `backend/.env` to it and
-   restart (`docker compose up -d`) so it's added to
-   `DJANGO_ALLOWED_HOSTS`/`DJANGO_CSRF_TRUSTED_ORIGINS` automatically.
+1. In Render: New → Blueprint → select this repository. It reads
+   `render.yaml`.
+2. Enter the values it asks for; `.env.render.example` lists them.
+3. Render builds the `Dockerfile`; `entrypoint.sh` runs migrations and starts
+   gunicorn.
+4. Check `https://<service>.onrender.com/api/health/`.
+
+Free tier limits to expect: 512 MB RAM, 0.1 CPU, sleeps after 15 minutes
+without traffic and takes about a minute to wake. Keep `GUNICORN_WORKERS`
+at 1.
 
 ### 3. Frontend
 
-Build with `VITE_API_BASE_URL` pointing at your Oracle instance's public
-URL and `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` from step 1 — see
-`frontend/README.md`. You can serve the static build from the same Nginx
-in front of the backend, or host it anywhere static (Vercel, Netlify,
-another OCI Nginx block) as long as its origin is in `CORS_ALLOWED_ORIGINS`.
+Set `VITE_API_BASE_URL` to the Render URL in the Vercel project and redeploy.
+The frontend's address must be listed in `CORS_ALLOWED_ORIGINS`.
 
 ### Redeploying
 
-```bash
-git pull
-docker compose up -d --build   # rebuilds image, re-runs migrate, restarts
-```
+Push to `main`. Render deploys once CI passes.
 
 ## Notes carried over from the pipeline's own known gaps
 

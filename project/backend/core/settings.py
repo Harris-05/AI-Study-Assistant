@@ -1,7 +1,7 @@
 """
 Django settings for the AI Lecture Companion backend.
 
-Everything that changes between local/dev and Oracle Cloud/prod is read from
+Everything that changes between local/dev and Render/prod is read from
 the environment -- see .env.example for the full list. Nothing here should
 need editing per-environment; set env vars instead.
 """
@@ -30,11 +30,11 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "insecure-dev-key-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", True)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
-# Public hostname of the Oracle Cloud instance (behind Nginx/Caddy + TLS),
-# e.g. lecture-companion.example.com or a bare OCI public IP for testing.
-# Kept as its own env var (rather than assuming it's already in
-# DJANGO_ALLOWED_HOSTS) so CSRF_TRUSTED_ORIGINS can be derived from it too.
-PUBLIC_HOSTNAME = os.getenv("PUBLIC_HOSTNAME")
+# Public hostname of the deployed backend. Render sets RENDER_EXTERNAL_HOSTNAME
+# automatically; set PUBLIC_HOSTNAME only for a custom domain or another host.
+# Kept separate from DJANGO_ALLOWED_HOSTS so CSRF_TRUSTED_ORIGINS can be
+# derived from it too.
+PUBLIC_HOSTNAME = os.getenv("PUBLIC_HOSTNAME") or os.getenv("RENDER_EXTERNAL_HOSTNAME")
 if PUBLIC_HOSTNAME and PUBLIC_HOSTNAME not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(PUBLIC_HOSTNAME)
 
@@ -134,10 +134,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # The pipeline (audio extraction, ffmpeg temp files, Chroma's on-disk index)
 # needs a real local filesystem to work in regardless of backend -- Chroma
 # in particular is an embedded/local vector store, not a hosted service, so
-# it always lives on whatever disk the Django process runs on. On Oracle
-# Cloud that's the instance's own (persistent, non-ephemeral) block volume,
-# which is exactly what this project needed and Render's free tier didn't
-# provide -- see README "Architecture decisions".
+# it always lives on whatever disk the Django process runs on. On Render's
+# free tier that disk is wiped on every restart, so the index is rebuilt from
+# Lecture.transcript on demand (apps/lectures/services.ensure_lecture_index).
 MEDIA_URL = "media/"
 MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(BASE_DIR / "media")))
 MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
@@ -159,7 +158,7 @@ if str(PIPELINE_DIR) not in sys.path:
 # NOT wired in. The pipeline needs the file on local disk anyway to run
 # ffmpeg/transcription on it, and audio/video files routinely exceed
 # Supabase's default 50MB per-file bucket limit -- so uploads stay entirely
-# on the Oracle Cloud instance's local disk (MEDIA_ROOT, below). Only text
+# on local disk (MEDIA_ROOT, below). Only text
 # (transcripts, chat, quizzes) goes to Supabase -- see Lecture.transcript
 # in apps/lectures/models.py and the chat/quiz models.
 

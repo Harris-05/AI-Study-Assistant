@@ -1,0 +1,44 @@
+# Render Blueprint for the backend: https://render.com/docs/blueprint-spec
+# Values marked "sync: false" are secrets or per-deployment settings that you
+# type into the Render dashboard; see project/backend/.env.render.example.
+services:
+  - type: web
+    name: ai-study-assistant-backend
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: project/backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health/
+    # Redeploy on a push to main only after GitHub CI has passed.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://ai-study-assistant-orpin.vercel.app
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: whisper-large-v3
+      - key: EMBEDDING_MODEL
+        value: models/gemini-embedding-001
+      - key: LLM_PROVIDER
+        value: openai
+      - key: LLM_MODEL
+        value: gpt-4o-mini
+      - key: MAX_UPLOAD_SIZE_MB
+        value: "100"

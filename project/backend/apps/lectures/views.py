@@ -91,7 +91,7 @@ class LectureDetailView(APIView):
 class LectureTranscriptView(APIView):
     """GET -- the cleaned transcript text for a lecture. Served from the DB
     (Lecture.transcript, copied there once by services.ingest_lecture) so it
-    doesn't depend on the Oracle instance's local disk still having the
+    doesn't depend on the server's local disk still having the
     file; falls back to reading straight off disk for old rows ingested
     before this field existed."""
 

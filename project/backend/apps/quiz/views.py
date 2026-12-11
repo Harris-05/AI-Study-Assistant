@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from apps.common.pipeline_bridge import pipeline_quiz
 from apps.common.throttles import QuizRateThrottle
 from apps.lectures.models import Lecture
+from apps.lectures.services import ensure_lecture_index
 from .models import Quiz
 from .serializers import QuizGenerateSerializer, QuizSerializer
 
@@ -49,6 +50,7 @@ class LectureQuizListCreateView(APIView):
         params = serializer.validated_data
 
         try:
+            ensure_lecture_index(lecture)
             quiz_data = pipeline_quiz.generate_quiz(
                 lecture.lecture_id,
                 num_mcq=params.get("num_mcq"),

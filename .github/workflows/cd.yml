@@ -1,15 +1,9 @@
 name: CD
 
-# Deploys only after CI has finished successfully on main. Using
-# workflow_run (rather than a plain push trigger) means a red build can
-# never reach production -- the gate is enforced, not remembered.
+# DISABLED: the EC2 instance this deployed to has been retired. The backend is
+# now on Render, which deploys by itself from render.yaml. Manual trigger only,
+# kept in case a server is ever set up again.
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main]
-  # Lets you redeploy by hand from the Actions tab -- useful for rollbacks
-  # and for re-running a deploy after fixing a server-side problem.
   workflow_dispatch:
 
 # Never let two deployments overlap. A queued deploy waits rather than
@@ -22,12 +16,6 @@ jobs:
   deploy:
     name: Deploy to EC2
     runs-on: ubuntu-latest
-
-    # Skip if CI failed. Manual runs bypass this, since there is no
-    # associated CI run to inspect.
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
 
     # Named environment: shows deployment history on the repo home page,
     # and is where you would add a required-approval gate if you wanted
