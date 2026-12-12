@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
-import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import { ChatCircleText, FileText, ListChecks, Notepad, Trash, WarningCircle } from "@phosphor-icons/react";
 import { api, ApiError } from "../api";
 import { useLectures } from "../context/LecturesContext.jsx";
 import StatusBadge from "../components/StatusBadge";
 import ErrorBanner from "../components/ErrorBanner";
+import AudioPlayer from "../components/AudioPlayer.jsx";
+import { removeLocalAudio } from "../utils/localAudio.js";
+import ConfirmDialog from "../components/ConfirmDialog.jsx";
+import MetaList from "../components/MetaList.jsx";
 import WorkspaceTabs from "../components/layout/WorkspaceTabs.jsx";
+import { formatDuration } from "../utils/lectureFormat.js";
+
+const POLL_MS = 4000;
 
 export default function LectureLayout() {
   const { lectureId } = useParams();
@@ -14,6 +22,7 @@ export default function LectureLayout() {
   const { refresh } = useLectures();
   const [lecture, setLecture] = useState(null);
   const [error, setError] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
@@ -25,14 +34,32 @@ export default function LectureLayout() {
       .catch((err) => setError(err instanceof ApiError ? err.message : "Could not load lecture."));
   }, [lectureId]);
 
+  // While a lecture is still being processed, check on it so the page
+  // opens by itself when it is ready.
+  const status = lecture?.status;
+  useEffect(() => {
+    if (status !== "pending" && status !== "processing") return undefined;
+    const id = setInterval(() => {
+      api
+        .getLecture(lectureId)
+        .then((next) => {
+          setLecture(next);
+          if (next.status !== status) refresh().catch(() => {});
+        })
+        .catch(() => {});
+    }, POLL_MS);
+    return () => clearInterval(id);
+  }, [status, lectureId, refresh]);
+
   const handleDelete = async () => {
-    if (!window.confirm("Delete this lecture and all its data? This can't be undone.")) return;
     setDeleting(true);
     try {
       await api.deleteLecture(lectureId);
+      await removeLocalAudio(lectureId);
       await refresh(); // so the sidebar drops it immediately
       navigate("/app");
     } catch (err) {
+      setConfirmOpen(false);
       setError(err instanceof ApiError ? err.message : "Delete failed.");
       setDeleting(false);
     }
@@ -41,101 +68,111 @@ export default function LectureLayout() {
   if (error) {
     return (
       <div className="workspace-page">
-        <ErrorBanner message={error} />
+        <div className="page-col">
+          <ErrorBanner message={error} />
+          <Link to="/app" className="ws-btn ws-btn-quiet">
+            Back to lectures
+          </Link>
+        </div>
       </div>
     );
   }
 
   if (!lecture) {
     return (
-      <div className="workspace-page">
-        <p className="muted">
-          <span className="spinner" /> Loading lecture...
-        </p>
+      <div className="workspace-lecture" aria-busy="true">
+        <div className="lecture-head" aria-hidden="true">
+          <div className="lecture-head-main">
+            <span className="skeleton" style={{ width: "42%", height: 22 }} />
+            <span className="skeleton" style={{ width: "26%", height: 13, marginTop: 10 }} />
+          </div>
+        </div>
       </div>
     );
   }
 
   const ready = lecture.status === "completed";
   const isChatTab = location.pathname.endsWith("/chat");
+  const tabs = [
+    { id: "transcript", label: "Transcript", to: `/app/lectures/${lectureId}/transcript`, icon: <FileText /> },
+    { id: "notes", label: "Notes", to: `/app/lectures/${lectureId}/notes`, icon: <Notepad /> },
+    { id: "quiz", label: "Quiz", to: `/app/lectures/${lectureId}/quiz`, icon: <ListChecks /> },
+    { id: "chat", label: "Chat", to: `/app/lectures/${lectureId}/chat`, icon: <ChatCircleText /> },
+  ];
 
   return (
     <div className="workspace-lecture">
-      <div className="workspace-lecture-header">
-        <div className="lecture-header-main">
-          <div className="page-head" style={{ marginBottom: 6 }}>
-            <h1 className="page-title">{lecture.title}</h1>
-            <StatusBadge status={lecture.status} />
+      <header className="lecture-head">
+        <div className="lecture-head-main">
+          <div className="lecture-head-title">
+            <h1 className="lecture-title" title={lecture.title}>
+              {lecture.title}
+            </h1>
+            {!ready && <StatusBadge status={lecture.status} />}
           </div>
-          <p className="page-subtitle">
-            {[lecture.course, lecture.instructor, lecture.semester].filter(Boolean).join(" · ") ||
-              "No course details added"}
-          </p>
-          {ready && (
-            <div className="lecture-meta-row">
-              {lecture.duration_seconds != null && <span>{Math.round(lecture.duration_seconds / 60)} min</span>}
-              {lecture.num_chunks != null && <span>{lecture.num_chunks} chunks indexed</span>}
-              <span>output: {lecture.output_language}</span>
-            </div>
-          )}
+          <MetaList
+            items={[
+              lecture.course,
+              lecture.instructor,
+              lecture.semester,
+              formatDuration(lecture.duration_seconds),
+              ready && lecture.output_language ? `${lecture.output_language} transcript` : "",
+            ]}
+          />
         </div>
-        <button className="btn-ghost-danger" onClick={handleDelete} disabled={deleting}>
-          {deleting ? "Deleting..." : "Delete lecture"}
+        <button
+          type="button"
+          className="icon-btn icon-btn-danger"
+          onClick={() => setConfirmOpen(true)}
+          aria-label="Delete lecture"
+          title="Delete lecture"
+        >
+          <Trash />
         </button>
-      </div>
+      </header>
 
       {lecture.status === "failed" && (
-        <div className="workspace-page-inline">
-          <ErrorBanner message={lecture.error_message || "Processing failed."} />
-        </div>
-      )}
-      {lecture.status === "processing" && (
-        <div className="workspace-page-inline">
-          <div className="card">
-            <span className="spinner" /> Still processing -- this page will update once it's ready. Refresh to check.
+        <div className="status-panel status-panel-failed">
+          <WarningCircle size={22} />
+          <div>
+            <h2>This lecture couldn't be processed</h2>
+            <p>{lecture.error_message || "Processing failed."}</p>
+            <p>Delete it and upload the file again. If it keeps failing, try a shorter recording.</p>
           </div>
         </div>
       )}
-      {lecture.status === "pending" && (
-        <div className="workspace-page-inline">
-          <div className="card">
-            <span className="spinner" /> Queued for processing...
+
+      {(lecture.status === "processing" || lecture.status === "pending") && (
+        <div className="status-panel" role="status">
+          <span className="mini-spinner mini-spinner-lg" aria-hidden="true" />
+          <div>
+            <h2>{lecture.status === "pending" ? "Waiting in the queue" : "Processing this lecture"}</h2>
+            <p>Transcribing, cleaning and indexing the recording. This page opens by itself when it's ready.</p>
           </div>
         </div>
       )}
 
       {ready && (
         <>
-          <div className="workspace-tabs">
-            <WorkspaceTabs
-              tabs={[
-                { id: "chat", label: "Chat", to: `/app/lectures/${lectureId}/chat`, icon: <ChatIcon /> },
-                {
-                  id: "transcript",
-                  label: "Transcript",
-                  to: `/app/lectures/${lectureId}/transcript`,
-                  icon: <TranscriptIcon />,
-                },
-                { id: "notes", label: "Notes", to: `/app/lectures/${lectureId}/notes`, icon: <NotesIcon /> },
-                { id: "quiz", label: "Quiz", to: `/app/lectures/${lectureId}/quiz`, icon: <QuizIcon /> },
-              ]}
-            />
+          <div className="lecture-player">
+            <AudioPlayer key={lectureId} lectureId={lectureId} fallbackDuration={lecture.duration_seconds} />
+          </div>
+
+          <div className="lecture-tabs">
+            <WorkspaceTabs tabs={tabs} />
           </div>
 
           <div className={`workspace-tab-content ${isChatTab ? "workspace-tab-content--chat" : ""}`}>
-            {/* Cross-fade between Chat/Transcript/Notes/Quiz on tab switch
-                instead of a hard cut -- keyed on the pathname so it only
-                fires on an actual tab change, not on data refetches within
-                the same tab. Chat skips the fade+rise (mode="wait" would
-                otherwise blank the composer for a beat mid-conversation)
-                and just cross-fades in place. */}
+            {/* Cross-fade between tabs, keyed on the pathname so it only
+                fires on a real tab change. Chat skips the vertical rise so
+                the composer doesn't jump mid-conversation. */}
             <AnimatePresence mode="wait">
               <motion.div
                 key={location.pathname}
+                className={isChatTab ? "tab-fill" : "tab-page"}
                 initial={{ opacity: 0, y: isChatTab ? 0 : 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                style={isChatTab ? { display: "flex", flexDirection: "column", flex: 1, minHeight: 0 } : undefined}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               >
                 <Outlet context={{ lecture }} />
               </motion.div>
@@ -143,62 +180,20 @@ export default function LectureLayout() {
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Delete this lecture?"
+        confirmLabel="Delete lecture"
+        busyLabel="Deleting..."
+        busy={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmOpen(false)}
+      >
+        <p>
+          "{lecture.title}" and its transcript, chat history, notes and quizzes will be removed. This can't be undone.
+        </p>
+      </ConfirmDialog>
     </div>
-  );
-}
-
-function TranscriptIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
-      <path
-        d="M4 2.5h7l3 3v10a.5.5 0 01-.5.5h-9.5a.5.5 0 01-.5-.5v-12a.5.5 0 01.5-.5z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-      <path d="M6.5 8h5M6.5 10.5h5M6.5 13h3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ChatIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
-      <path
-        d="M3 4.5h12a1 1 0 011 1V12a1 1 0 01-1 1H8l-3.5 3V13H3a1 1 0 01-1-1V5.5a1 1 0 011-1z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function NotesIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
-      <path
-        d="M4 3h10a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-      <path d="M6 6.5h6M6 9h6M6 11.5h3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function QuizIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
-      <circle cx="9" cy="9" r="6.5" stroke="currentColor" strokeWidth="1.4" />
-      <path
-        d="M7 7.2c0-1.1.9-1.9 2-1.9s2 .7 2 1.7c0 1.6-2 1.3-2 2.9"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-      <circle cx="9" cy="12.2" r="0.15" fill="currentColor" stroke="currentColor" strokeWidth="1.1" />
-    </svg>
   );
 }

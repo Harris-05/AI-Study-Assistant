@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
+import { ArrowsClockwise, DownloadSimple, Notepad } from "@phosphor-icons/react";
 import { api, ApiError } from "../api";
 import ErrorBanner from "../components/ErrorBanner";
 import { textClass } from "../utils/urdu";
@@ -47,16 +48,18 @@ export default function NotesPage() {
 
   if (notesList === null) {
     return (
-      <p className="muted">
-        <span className="spinner" /> Loading notes...
-      </p>
+      <div className="reading-col" aria-busy="true">
+        {[100, 88, 94, 70].map((w, i) => (
+          <span key={i} className="skeleton skeleton-line" style={{ width: `${w}%` }} />
+        ))}
+      </div>
     );
   }
 
   const data = activeNotes?.data;
 
   return (
-    <div>
+    <div className="reading-col reading-col-wide">
       <div className="notes-toolbar">
         <div className="notes-toolbar-left">
           {notesList.length > 0 && (
@@ -73,8 +76,8 @@ export default function NotesPage() {
             </select>
           )}
         </div>
-        <button className="btn btn-secondary btn-sm" onClick={handleGenerate} disabled={generating}>
-          {generating && <span className="spinner" />}
+        <button type="button" className="ws-btn ws-btn-quiet ws-btn-sm" onClick={handleGenerate} disabled={generating}>
+          {generating ? <span className="mini-spinner" /> : <ArrowsClockwise />}
           {generating ? "Generating..." : notesList.length > 0 ? "Regenerate notes" : "Generate notes"}
         </button>
       </div>
@@ -82,40 +85,42 @@ export default function NotesPage() {
       <ErrorBanner message={error} />
 
       {!activeNotes && !generating && (
-        <div className="empty-state">
-          <p>No notes generated yet for this lecture.</p>
-          <p className="muted" style={{ marginTop: 6 }}>
-            We'll read the whole transcript and pull out the important stuff -- definitions, key
-            facts, and conclusions -- and drop the filler.
+        <div className="empty-panel">
+          <span className="empty-panel-icon">
+            <Notepad size={26} />
+          </span>
+          <h2>No notes yet</h2>
+          <p>
+            Notes read the whole transcript and keep the definitions, key facts and conclusions, without the filler.
           </p>
+          <button type="button" className="ws-btn ws-btn-primary" onClick={handleGenerate}>
+            Generate notes
+          </button>
         </div>
       )}
 
       {generating && !activeNotes && (
-        <div className="empty-state">
-          <p>
-            <span className="spinner" /> Reading the transcript and condensing it...
-          </p>
-          <p className="muted" style={{ marginTop: 6 }}>
-            Long lectures are summarized in batches, so this can take a little while.
-          </p>
+        <div className="empty-panel" role="status">
+          <span className="mini-spinner mini-spinner-lg" aria-hidden="true" />
+          <h2>Reading the transcript</h2>
+          <p>Long lectures are summarized in batches, so this can take a little while.</p>
         </div>
       )}
 
       {activeNotes && data && (
         <motion.div key={activeNotes.id} initial="hidden" animate="show" variants={staggerList}>
-          <div className="export-row" style={{ marginBottom: 20 }}>
-            <a className="btn-icon-text" href={api.notesExportUrl(lectureId, activeNotes.id, "md")}>
-              <DownloadIcon /> .md
+          <div className="export-row">
+            <a className="ws-btn ws-btn-quiet ws-btn-sm" href={api.notesExportUrl(lectureId, activeNotes.id, "md")}>
+              <DownloadSimple /> .md
             </a>
-            <a className="btn-icon-text" href={api.notesExportUrl(lectureId, activeNotes.id, "json")}>
-              <DownloadIcon /> .json
+            <a className="ws-btn ws-btn-quiet ws-btn-sm" href={api.notesExportUrl(lectureId, activeNotes.id, "json")}>
+              <DownloadSimple /> .json
             </a>
           </div>
 
           {data.summary && (
-            <motion.div className="card notes-summary-card" variants={fadeUp}>
-              <div className="section-eyebrow">Summary</div>
+            <motion.div className="notes-summary-card" variants={fadeUp}>
+              <h2 className="notes-summary-label">Summary</h2>
               <p dir="auto" className={textClass(data.summary)}>
                 {data.summary}
               </p>
@@ -123,7 +128,7 @@ export default function NotesPage() {
           )}
 
           {(data.sections || []).map((section, i) => (
-            <motion.div key={i} className="card notes-section-card" variants={fadeUp}>
+            <motion.section key={i} className="notes-section" variants={fadeUp}>
               <h3 className={`notes-section-heading ${textClass(section.heading)}`.trim()} dir="auto">
                 {section.heading}
               </h3>
@@ -134,12 +139,12 @@ export default function NotesPage() {
                   </li>
                 ))}
               </ul>
-            </motion.div>
+            </motion.section>
           ))}
 
           {data.key_terms?.length > 0 && (
-            <motion.div className="card" variants={fadeUp}>
-              <h3 className="notes-section-heading">Key Terms</h3>
+            <motion.section className="notes-section" variants={fadeUp}>
+              <h3 className="notes-section-heading">Key terms</h3>
               <div className="notes-glossary">
                 {data.key_terms.map((kt, i) => (
                   <div key={i} className="notes-term-card">
@@ -152,24 +157,10 @@ export default function NotesPage() {
                   </div>
                 ))}
               </div>
-            </motion.div>
+            </motion.section>
           )}
         </motion.div>
       )}
     </div>
-  );
-}
-
-function DownloadIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-      <path
-        d="M7 1.5v8M4 6.5L7 9.5l3-3M2 11.5h10"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

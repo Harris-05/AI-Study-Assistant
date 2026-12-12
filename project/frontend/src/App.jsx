@@ -34,11 +34,11 @@ export default function App() {
       >
         <Route index element={<LectureListPage />} />
         <Route path="lectures/:lectureId" element={<LectureLayout />}>
-          <Route index element={<Navigate to="chat" replace />} />
-          <Route path="chat" element={<ChatPage />} />
+          <Route index element={<Navigate to="transcript" replace />} />
           <Route path="transcript" element={<TranscriptPage />} />
           <Route path="notes" element={<NotesPage />} />
           <Route path="quiz" element={<QuizPage />} />
+          <Route path="chat" element={<ChatPage />} />
         </Route>
       </Route>
     </Routes>

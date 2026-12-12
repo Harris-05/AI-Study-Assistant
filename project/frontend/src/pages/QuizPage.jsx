@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import { Check, DownloadSimple, Plus, X } from "@phosphor-icons/react";
 import { api, ApiError } from "../api";
 import ErrorBanner from "../components/ErrorBanner";
 import { textClass } from "../utils/urdu";
@@ -70,14 +71,16 @@ export default function QuizPage() {
 
   if (quizzes === null) {
     return (
-      <p className="muted">
-        <span className="spinner" /> Loading quizzes...
-      </p>
+      <div className="reading-col" aria-busy="true">
+        {[100, 80, 90].map((w, i) => (
+          <span key={i} className="skeleton skeleton-line" style={{ width: `${w}%`, height: 64 }} />
+        ))}
+      </div>
     );
   }
 
   return (
-    <div>
+    <div className="reading-col reading-col-wide">
       <div className="quiz-toolbar">
         <div className="quiz-toolbar-left">
           {quizzes.length > 0 && (
@@ -95,13 +98,14 @@ export default function QuizPage() {
             </select>
           )}
         </div>
-        <button className="btn btn-secondary btn-sm" onClick={() => setShowSettings((v) => !v)}>
-          {showSettings ? "Cancel" : "Generate new quiz"}
+        <button type="button" className="ws-btn ws-btn-quiet ws-btn-sm" onClick={() => setShowSettings((v) => !v)}>
+          {showSettings ? <X /> : <Plus />}
+          {showSettings ? "Cancel" : "New quiz"}
         </button>
       </div>
 
       {showSettings && (
-        <div className="card quiz-settings-card">
+        <div className="quiz-settings-card">
           <div className="quiz-controls">
             <div className="field">
               <label>MCQs</label>
@@ -133,8 +137,8 @@ export default function QuizPage() {
                 onChange={(e) => setCounts({ ...counts, num_long: Number(e.target.value) })}
               />
             </div>
-            <button className="btn" onClick={handleGenerate} disabled={generating}>
-              {generating && <span className="spinner" />}
+            <button type="button" className="ws-btn ws-btn-primary" onClick={handleGenerate} disabled={generating}>
+              {generating && <span className="mini-spinner mini-spinner-light" />}
               {generating ? "Generating..." : "Generate"}
             </button>
           </div>
@@ -144,8 +148,12 @@ export default function QuizPage() {
       <ErrorBanner message={error} />
 
       {!activeQuiz && !showSettings && (
-        <div className="empty-state">
-          <p>No quiz generated yet for this lecture.</p>
+        <div className="empty-panel">
+          <h2>No quiz yet</h2>
+          <p>Choose how many questions you want and generate one from this lecture.</p>
+          <button type="button" className="ws-btn ws-btn-primary" onClick={() => setShowSettings(true)}>
+            Set up a quiz
+          </button>
         </div>
       )}
 
@@ -162,12 +170,12 @@ export default function QuizPage() {
                 <span className="quiz-section-count">{activeQuiz.data[s.key].length}</span>
               </button>
             ))}
-            <div className="export-row" style={{ marginLeft: "auto", marginBottom: 0 }}>
-              <a className="btn-icon-text" href={api.quizExportUrl(lectureId, activeQuiz.id, "md")}>
-                <DownloadIcon /> .md
+            <div className="export-row export-row-end">
+              <a className="ws-btn ws-btn-quiet ws-btn-sm" href={api.quizExportUrl(lectureId, activeQuiz.id, "md")}>
+                <DownloadSimple /> .md
               </a>
-              <a className="btn-icon-text" href={api.quizExportUrl(lectureId, activeQuiz.id, "json")}>
-                <DownloadIcon /> .json
+              <a className="ws-btn ws-btn-quiet ws-btn-sm" href={api.quizExportUrl(lectureId, activeQuiz.id, "json")}>
+                <DownloadSimple /> .json
               </a>
             </div>
           </div>
@@ -239,9 +247,9 @@ function MCQCard({ index, question }) {
   const answered = selected !== null;
 
   return (
-    <motion.div className="card quiz-question-card" variants={fadeUp}>
+    <motion.div className="quiz-question-card" variants={fadeUp}>
       <div className="quiz-question-head">
-        <span className="quiz-question-number">Q{index + 1}</span>
+        <span className="quiz-question-number">Question {index + 1}</span>
         <DifficultyBadge level={question.difficulty} />
       </div>
       <p className={`quiz-question-text ${textClass(question.question)}`.trim()} dir="auto">
@@ -263,7 +271,9 @@ function MCQCard({ index, question }) {
               disabled={answered}
               onClick={() => setSelected(j)}
             >
-              <span className="mcq-choice-marker">{String.fromCharCode(65 + j)}</span>
+              <span className="mcq-choice-marker">
+                {answered && isCorrect ? <Check size={13} weight="bold" /> : answered && isSelected ? <X size={13} weight="bold" /> : String.fromCharCode(65 + j)}
+              </span>
               <span className={textClass(opt)} dir="auto">
                 {opt}
               </span>
@@ -288,9 +298,9 @@ function RevealCard({ index, question, answer, answerLabel }) {
   const [revealed, setRevealed] = useState(false);
 
   return (
-    <motion.div className="card quiz-question-card" variants={fadeUp}>
+    <motion.div className="quiz-question-card" variants={fadeUp}>
       <div className="quiz-question-head">
-        <span className="quiz-question-number">Q{index + 1}</span>
+        <span className="quiz-question-number">Question {index + 1}</span>
       </div>
       <p className={`quiz-question-text ${textClass(question)}`.trim()} dir="auto">
         {question}
@@ -309,24 +319,10 @@ function RevealCard({ index, question, answer, answerLabel }) {
           </span>
         </motion.div>
       ) : (
-        <button className="btn btn-secondary btn-sm" onClick={() => setRevealed(true)}>
+        <button type="button" className="ws-btn ws-btn-quiet ws-btn-sm" onClick={() => setRevealed(true)}>
           Reveal {answerLabel.toLowerCase()}
         </button>
       )}
     </motion.div>
-  );
-}
-
-function DownloadIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-      <path
-        d="M7 1.5v8M4 6.5L7 9.5l3-3M2 11.5h10"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

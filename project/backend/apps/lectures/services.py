@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 
 from django.conf import settings
+from django.core import signing
 from rest_framework.exceptions import ValidationError
 
 from apps.common.pipeline_bridge import audio_extractor, pipeline_config, pipeline_main, vectorstore
@@ -131,3 +132,59 @@ def ensure_lecture_index(lecture: Lecture) -> None:
     with _index_lock:
         if not vectorstore.get_all_chunks(lecture.lecture_id):
             vectorstore.ingest_transcript(lecture.transcript, lecture.lecture_id)
+
+
+# ── Playing the original recording in the browser ─────────────────────────
+# An <audio> element cannot send an Authorization header, so the frontend asks
+# (logged in) for a signed link and the stream endpoint checks that token
+# instead. The token names one lecture and expires.
+AUDIO_TOKEN_SALT = "lecture-audio"
+AUDIO_TOKEN_MAX_AGE_SECONDS = 6 * 3600
+
+
+def make_audio_token(lecture_id: str) -> str:
+    return signing.dumps(lecture_id, salt=AUDIO_TOKEN_SALT)
+
+
+def audio_token_is_valid(token: str, lecture_id: str) -> bool:
+    try:
+        return signing.loads(token, salt=AUDIO_TOKEN_SALT, max_age=AUDIO_TOKEN_MAX_AGE_SECONDS) == lecture_id
+    except signing.BadSignature:
+        return False
+
+
+def audio_file_for(lecture: Lecture) -> Path | None:
+    """The stored recording, or None when it is gone (hosts like Render's free
+    tier wipe local disk) or is not inside the uploads folder."""
+    if not lecture.stored_file_path:
+        return None
+    path = Path(lecture.stored_file_path).resolve()
+    try:
+        path.relative_to(Path(settings.UPLOADS_DIR).resolve())
+    except ValueError:
+        return None
+    return path if path.is_file() else None
+
+
+def parse_byte_range(header: str | None, size: int):
+    """Read an HTTP Range header for a file of `size` bytes.
+
+    Returns (start, end) inclusive, None when the header is absent or not a
+    single bytes range (serve the whole file), or "unsatisfiable".
+    """
+    if not header or not header.startswith("bytes=") or "," in header:
+        return None
+    first, _, last = header[len("bytes="):].partition("-")
+    try:
+        if first == "":  # suffix range: the last N bytes
+            length = int(last)
+            if length <= 0:
+                return "unsatisfiable"
+            return max(size - length, 0), size - 1
+        start = int(first)
+        end = int(last) if last else size - 1
+    except ValueError:
+        return None
+    if start >= size or end < start:
+        return "unsatisfiable"
+    return start, min(end, size - 1)

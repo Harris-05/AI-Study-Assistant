@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
+import { ArrowUp, CaretDown, Check, Copy } from "@phosphor-icons/react";
 import { api, ApiError } from "../api";
-import { useAuth } from "../context/AuthContext.jsx";
 import ErrorBanner from "../components/ErrorBanner";
 import Markdown from "../components/Markdown.jsx";
 import { textClass } from "../utils/urdu";
 
+const SUGGESTIONS = [
+  "Summarize the main points of this lecture",
+  "List the key terms and what they mean",
+  "What should I review first before an exam?",
+];
+
 export default function ChatPage() {
   useOutletContext(); // lecture available if needed later
   const { lectureId } = useParams();
-  const { user } = useAuth();
   const [messages, setMessages] = useState(null);
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
@@ -43,9 +48,8 @@ export default function ChatPage() {
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [question]);
 
-  const handleAsk = async (e) => {
-    e.preventDefault();
-    const q = question.trim();
+  const ask = async (text) => {
+    const q = text.trim();
     if (!q || asking) return;
 
     setAsking(true);
@@ -64,85 +68,97 @@ export default function ChatPage() {
     }
   };
 
-  const userInitial = (user?.email || "?")[0].toUpperCase();
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    ask(question);
+  };
 
   return (
     <div className="chat-shell">
       <div className="chat-scroll">
-        {messages === null && (
-          <p className="muted">
-            <span className="spinner" /> Loading conversation...
-          </p>
-        )}
-
-        {messages?.length === 0 && (
-          <div className="chat-empty">
-            <span className="chat-empty-mark">اع</span>
-            <p className="chat-empty-title">Ask anything about this lecture.</p>
-            <p className="muted" style={{ maxWidth: "40ch" }}>
-              Answers are grounded strictly in what this lecture actually covers -- if it doesn't
-              cover something, you'll be told that directly instead of getting a guess.
-            </p>
-          </div>
-        )}
-
-        {messages?.map((m) => (
-          <ChatExchange
-            key={m.id}
-            message={m}
-            userInitial={userInitial}
-            streaming={m.id === streamingId}
-            onStreamDone={() => setStreamingId(null)}
-          />
-        ))}
-
-        {asking && (
-          <div className="gpt-row gpt-row-assistant">
-            <span className="gpt-avatar gpt-avatar-assistant">اع</span>
-            <div className="gpt-content chat-thinking">
-              Thinking
-              <span className="loading-dots">
-                <span />
-                <span />
-                <span />
-              </span>
+        <div className="chat-thread">
+          {messages === null && (
+            <div className="chat-loading" aria-busy="true">
+              <span className="skeleton" style={{ width: "46%", height: 14 }} />
+              <span className="skeleton" style={{ width: "72%", height: 14 }} />
+              <span className="skeleton" style={{ width: "60%", height: 14 }} />
             </div>
-          </div>
-        )}
+          )}
 
-        <div ref={logEndRef} />
+          {messages?.length === 0 && (
+            <div className="chat-empty">
+              <h2 className="chat-empty-title">Ask about this lecture</h2>
+              <p className="chat-empty-text">
+                Answers come only from what was said in the recording. If the lecture doesn't cover something, you'll be
+                told so.
+              </p>
+              <div className="chat-suggestions">
+                {SUGGESTIONS.map((s) => (
+                  <button key={s} type="button" className="chat-suggestion" onClick={() => ask(s)} disabled={asking}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {messages?.map((m) => (
+            <ChatExchange
+              key={m.id}
+              message={m}
+              streaming={m.id === streamingId}
+              onStreamDone={() => setStreamingId(null)}
+            />
+          ))}
+
+          {asking && (
+            <div className="msg msg-assistant" role="status">
+              <div className="msg-body chat-thinking">
+                Reading the lecture
+                <span className="loading-dots" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div ref={logEndRef} />
+        </div>
       </div>
 
-      {error && (
-        <div style={{ maxWidth: 780, width: "100%", margin: "0 auto", padding: "0 24px" }}>
-          <ErrorBanner message={error} />
-        </div>
-      )}
+      <div className="chat-dock">
+        {error && <ErrorBanner message={error} />}
 
-      <form className="chat-composer" onSubmit={handleAsk}>
-        <textarea
-          ref={textareaRef}
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask a question about this lecture..."
-          rows={1}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              handleAsk(e);
-            }
-          }}
-        />
-        <button className="chat-send-btn" type="submit" disabled={asking || !question.trim()} aria-label="Send">
-          {asking ? <span className="spinner" /> : <SendIcon />}
-        </button>
-      </form>
+        <form className="chat-composer" onSubmit={handleSubmit}>
+          <textarea
+            ref={textareaRef}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask a question about this lecture"
+            aria-label="Your question"
+            rows={1}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                ask(question);
+              }
+            }}
+          />
+          <button className="chat-send-btn" type="submit" disabled={asking || !question.trim()} aria-label="Send">
+            {asking ? <span className="mini-spinner mini-spinner-light" /> : <ArrowUp weight="bold" />}
+          </button>
+        </form>
+        <p className="chat-footnote">Answers are based only on this lecture's transcript.</p>
+      </div>
     </div>
   );
 }
 
-function ChatExchange({ message, userInitial, streaming, onStreamDone }) {
+function ChatExchange({ message, streaming, onStreamDone }) {
   const [showSources, setShowSources] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [revealCount, setRevealCount] = useState(streaming ? 0 : null);
   const hasSources = message.sources?.length > 0;
 
@@ -167,79 +183,73 @@ function ChatExchange({ message, userInitial, streaming, onStreamDone }) {
   const displayedAnswer = streaming && revealCount !== null ? tokens.slice(0, revealCount).join("") : message.answer;
   const stillRevealing = streaming && revealCount !== null && revealCount < tokens.length;
 
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(message.answer);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
+
   return (
     <>
       <motion.div
-        className="gpt-row gpt-row-user"
-        initial={{ opacity: 0, y: 8 }}
+        className="msg msg-user"
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
+        transition={{ duration: 0.2 }}
       >
-        <span className="gpt-avatar gpt-avatar-user">{userInitial}</span>
-        <div className={`gpt-content ${textClass(message.question)}`.trim()} dir="auto">
+        <div className={`msg-bubble ${textClass(message.question)}`.trim()} dir="auto">
           {message.question}
         </div>
       </motion.div>
+
       <motion.div
-        className="gpt-row gpt-row-assistant"
-        initial={{ opacity: 0, y: 8 }}
+        className="msg msg-assistant"
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, delay: 0.05 }}
+        transition={{ duration: 0.2, delay: 0.04 }}
       >
-        <span className="gpt-avatar gpt-avatar-assistant">اع</span>
-        <div className="gpt-content">
+        <div className="msg-body">
           <div className="chat-answer-text">
             <Markdown text={displayedAnswer} />
             {stillRevealing && <span className="typing-caret" />}
           </div>
 
-          {hasSources && !stillRevealing && (
-            <>
-              <button className="chat-sources-toggle" onClick={() => setShowSources((v) => !v)}>
-                {showSources ? "Hide" : "Show"} {message.sources.length} source
-                {message.sources.length === 1 ? "" : "s"}
-                <ChevronIcon open={showSources} />
+          {!stillRevealing && (
+            <div className="msg-actions">
+              <button type="button" className="msg-action" onClick={handleCopy} aria-label="Copy answer">
+                {copied ? <Check size={15} /> : <Copy size={15} />}
+                {copied ? "Copied" : "Copy"}
               </button>
-              {showSources && (
-                <div className="chat-sources">
-                  {message.sources.map((s, i) => (
-                    <div key={i} className="chat-source">
-                      <div className="chat-source-meta">
-                        chunk #{s.chunk_index} · confidence {(s.confidence * 100).toFixed(0)}%
-                      </div>
-                      <div className={`chat-source-text ${textClass(s.text)}`.trim()} dir="auto">
-                        {s.text.slice(0, 220)}...
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              {hasSources && (
+                <button
+                  type="button"
+                  className="msg-action"
+                  aria-expanded={showSources}
+                  onClick={() => setShowSources((v) => !v)}
+                >
+                  {message.sources.length} source{message.sources.length === 1 ? "" : "s"}
+                  <CaretDown size={13} className={showSources ? "caret-open" : ""} />
+                </button>
               )}
-            </>
+            </div>
+          )}
+
+          {hasSources && !stillRevealing && showSources && (
+            <div className="chat-sources">
+              {message.sources.map((s, i) => (
+                <div key={i} className="chat-source">
+                  <div className="chat-source-meta">
+                    Passage {s.chunk_index}, {(s.confidence * 100).toFixed(0)}% match
+                  </div>
+                  <div className={`chat-source-text ${textClass(s.text)}`.trim()} dir="auto">
+                    {s.text.slice(0, 220)}...
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </motion.div>
     </>
-  );
-}
-
-function SendIcon() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 18 18" fill="none">
-      <path d="M2.5 9l13-6-4.5 13-2.5-5.5L2.5 9z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function ChevronIcon({ open }) {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}
-    >
-      <path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   );
 }

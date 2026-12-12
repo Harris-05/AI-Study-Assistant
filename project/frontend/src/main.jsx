@@ -6,6 +6,7 @@ import { AuthProvider } from "./context/AuthContext.jsx";
 import "@fontsource-variable/noto-nastaliq-urdu";
 import "@fontsource/amiri-quran";
 import "./index.css";
+import "./workspace.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

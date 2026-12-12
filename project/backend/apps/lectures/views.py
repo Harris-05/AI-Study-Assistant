@@ -1,6 +1,10 @@
+import mimetypes
+
+from django.http import HttpResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -8,7 +12,16 @@ from apps.common.pipeline_bridge import pipeline_config
 from apps.common.throttles import IngestRateThrottle
 from .models import Lecture
 from .serializers import LectureCreateSerializer, LectureSerializer
-from .services import check_duration_guardrail, delete_lecture_data, ingest_lecture, save_uploaded_file
+from .services import (
+    audio_file_for,
+    audio_token_is_valid,
+    check_duration_guardrail,
+    delete_lecture_data,
+    ingest_lecture,
+    make_audio_token,
+    parse_byte_range,
+    save_uploaded_file,
+)
 
 
 class LectureListCreateView(APIView):
@@ -126,3 +139,75 @@ class LectureTranscriptView(APIView):
 
         text = transcript_path.read_text(encoding="utf-8")
         return Response({"lecture_id": lecture_id, "text": text})
+
+
+class LectureAudioLinkView(APIView):
+    """GET -- a short-lived signed URL for playing the original recording."""
+
+    def get(self, request, lecture_id):
+        lecture = get_object_or_404(Lecture, lecture_id=lecture_id, owner_id=request.user.id)
+        if audio_file_for(lecture) is None:
+            return Response(
+                {"error": {"code": "audio_unavailable", "message": "The recording for this lecture isn't available."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        token = make_audio_token(lecture.lecture_id)
+        return Response({"url": f"/api/lectures/{lecture.lecture_id}/audio/?token={token}"})
+
+
+def _read_file(path, start, end, chunk_size=64 * 1024):
+    with open(path, "rb") as f:
+        f.seek(start)
+        remaining = end - start + 1
+        while remaining > 0:
+            chunk = f.read(min(chunk_size, remaining))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+            yield chunk
+
+
+class LectureAudioView(APIView):
+    """GET -- stream the recording with Range support so the player can seek.
+    Authorised by the signed token from LectureAudioLinkView, not by login."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = []
+
+    def get(self, request, lecture_id):
+        token = request.query_params.get("token", "")
+        if not token or not audio_token_is_valid(token, lecture_id):
+            return Response(
+                {"error": {"code": "invalid_audio_link", "message": "This audio link is invalid or has expired."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        lecture = get_object_or_404(Lecture, lecture_id=lecture_id)
+        path = audio_file_for(lecture)
+        if path is None:
+            return Response(
+                {"error": {"code": "audio_unavailable", "message": "The recording for this lecture isn't available."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        size = path.stat().st_size
+        content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        byte_range = parse_byte_range(request.headers.get("Range"), size)
+
+        if byte_range == "unsatisfiable":
+            response = HttpResponse(status=416)
+            response["Content-Range"] = f"bytes */{size}"
+            return response
+
+        start, end = byte_range or (0, size - 1)
+        response = StreamingHttpResponse(
+            _read_file(path, start, end),
+            status=206 if byte_range else 200,
+            content_type=content_type,
+        )
+        response["Accept-Ranges"] = "bytes"
+        response["Content-Length"] = str(end - start + 1)
+        if byte_range:
+            response["Content-Range"] = f"bytes {start}-{end}/{size}"
+        return response

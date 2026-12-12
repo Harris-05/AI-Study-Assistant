@@ -60,6 +60,13 @@ export const api = {
 
   getTranscript: (lectureId) => request(`/api/lectures/${lectureId}/transcript/`),
 
+  // A short-lived signed URL for the lecture recording. An <audio> element
+  // can't send the login header, so the token travels in the URL instead.
+  getAudioUrl: async (lectureId) => {
+    const { url } = await request(`/api/lectures/${lectureId}/audio-link/`);
+    return `${API_BASE}${url}`;
+  },
+
   deleteLecture: (lectureId) =>
     request(`/api/lectures/${lectureId}/`, { method: "DELETE" }),
 
