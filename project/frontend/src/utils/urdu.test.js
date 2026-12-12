@@ -1,55 +1,97 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isUrdu, isVerse, textClass } from "./urdu.js";
+import { splitScripts, describeParagraph } from "./urdu.js";
 
-const VERSE = "وَمَا تُنفِقُوا مِنْ خَيْرٍ يُوَفَّ إِلَيْكُمْ";
-const URDU = "یہ ایک سادہ سی بات ہے جو ہم سب کو سمجھنی چاہیے۔";
+const joined = (runs) => runs.map((r) => r.text).join("");
 
-test("Urdu text is recognised as Urdu", () => {
-  assert.equal(isUrdu(URDU), true);
+test("plain English is one run", () => {
+  assert.deepEqual(splitScripts("Hello there."), [{ text: "Hello there.", script: "latin" }]);
 });
 
-test("English text is not Urdu", () => {
-  assert.equal(isUrdu("What are the main points of this lecture?"), false);
+test("an Arabic phrase inside English is its own run", () => {
+  const runs = splitScripts("We say الحمد لله today.");
+  assert.deepEqual(runs, [
+    { text: "We say ", script: "latin" },
+    { text: "الحمد لله", script: "arabic" },
+    { text: " today.", script: "latin" },
+  ]);
 });
 
-test("Urdu with a few English words is still Urdu", () => {
-  assert.equal(isUrdu("آپ inheritance کے concept کو سمجھیں"), true);
+test("spaces and the Arabic comma between Arabic words stay in one run", () => {
+  const runs = splitScripts("Read: بسم الله، الرحمن الرحيم. Done");
+  assert.equal(runs.filter((r) => r.script === "arabic").length, 1);
+  assert.equal(runs.find((r) => r.script === "arabic").text, "بسم الله، الرحمن الرحيم");
 });
 
-test("English with one Urdu word is not Urdu", () => {
-  assert.equal(isUrdu("The word for hope in Urdu is امید and it is common"), false);
+test("English between two Arabic phrases splits them", () => {
+  const runs = splitScripts("وَمِنَ النَّاسِ — and among the people; يَقُولُ — say.");
+  assert.deepEqual(
+    runs.map((r) => r.script),
+    ["arabic", "latin", "arabic", "latin"],
+  );
+  assert.equal(runs[0].text, "وَمِنَ النَّاسِ");
 });
 
-test("empty, missing and number-only text is not Urdu", () => {
-  assert.equal(isUrdu(""), false);
-  assert.equal(isUrdu(undefined), false);
-  assert.equal(isUrdu("123 456"), false);
+test("Arabic with vowel marks keeps its marks", () => {
+  const runs = splitScripts("see اللَّهَ now");
+  assert.equal(runs[1].text, "اللَّهَ");
 });
 
-test("a paragraph of diacritised Arabic is a verse", () => {
-  assert.equal(isVerse(VERSE), true);
+test("runs always join back into the original text", () => {
+  for (const t of [
+    "السلام عليكم ورحمة الله وبركاته. We praise Him. فأعوذ بالله",
+    "— but they deceive only themselves. وَمَا يَشْعُرُونَ — and they do not realize it.",
+    "",
+    "123 and ١٢٣ and abc",
+  ]) {
+    assert.equal(joined(splitScripts(t)), t);
+  }
 });
 
-test("a verse wrapped in quotation marks or guillemets is still a verse", () => {
-  assert.equal(isVerse(`«${VERSE}»،`), true);
-  assert.equal(isVerse(`"${VERSE}"`), true);
+test("a mixed paragraph in an English lecture reads left to right", () => {
+  const d = describeParagraph("وَمِنَ النَّاسِ — and among the people; مِنَ means from.", "english");
+  assert.equal(d.dir, "ltr");
+  assert.equal(d.cls, "mixed-text");
+  assert.equal(d.runs, true);
 });
 
-test("Urdu with one short Arabic phrase inside is not a verse", () => {
-  assert.equal(isVerse(`${URDU} ${URDU} سُبْحَانَ اللَّهِ ${URDU}`), false);
+test("a mixed paragraph that starts with Arabic still reads left to right when mostly English", () => {
+  const d = describeParagraph("السلام عليكم. We praise Him and send blessings upon His noble Messenger. To proceed", "mixed");
+  assert.equal(d.dir, "ltr");
+  assert.equal(d.runs, true);
 });
 
-test("ordinary Urdu with dagger alif is not a verse", () => {
-  assert.equal(isVerse("سورۃ طٰہ میں آتا ہے کہ اللہ تعالیٰ نے فرمایا۔"), false);
+test("Urdu with an English word stays right to left with the Urdu font", () => {
+  const d = describeParagraph("یہ ایک سادہ بات ہے اور اس میں lecture کا لفظ آیا ہے", "urdu");
+  assert.equal(d.dir, "rtl");
+  assert.equal(d.cls, "urdu-text");
+  assert.equal(d.runs, true);
 });
 
-test("a long paragraph is never treated as a verse block", () => {
-  assert.equal(isVerse(Array(40).fill(VERSE).join(" ")), false);
+test("a short diacritised Arabic paragraph is a verse", () => {
+  const d = describeParagraph("يُخَادِعُونَ اللَّهَ وَالَّذِينَ آمَنُوا", "english");
+  assert.equal(d.cls, "arabic-verse");
+  assert.equal(d.dir, "rtl");
+  assert.equal(d.runs, false);
 });
 
-test("textClass picks the right style", () => {
-  assert.equal(textClass(VERSE), "arabic-verse");
-  assert.equal(textClass(URDU), "urdu-text");
-  assert.equal(textClass("Hello there"), "");
+test("plain Arabic without Urdu letters gets the Arabic font, not Urdu", () => {
+  const d = describeParagraph("فأعوذ بالله من الشيطان الرجيم", "english");
+  assert.equal(d.cls, "arabic-text");
+  assert.equal(d.dir, "rtl");
+});
+
+test("Urdu-only text keeps the Urdu font", () => {
+  const d = describeParagraph("یہ ایک سادہ بات ہے", "urdu");
+  assert.equal(d.cls, "urdu-text");
+  assert.equal(d.dir, "rtl");
+});
+
+test("plain English has no special styling", () => {
+  const d = describeParagraph("In the previous lesson, we covered verses 8 to 16.", "english");
+  assert.deepEqual(d, { dir: "ltr", cls: "", runs: false });
+});
+
+test("empty text is plain", () => {
+  assert.deepEqual(describeParagraph("", "english"), { dir: "ltr", cls: "", runs: false });
 });

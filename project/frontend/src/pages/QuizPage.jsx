@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, DownloadSimple, Plus, X } from "@phosphor-icons/react";
 import { api, ApiError } from "../api";
 import ErrorBanner from "../components/ErrorBanner";
-import { textClass } from "../utils/urdu";
+import LangText from "../components/LangText";
 
 const staggerList = { hidden: {}, show: { transition: { staggerChildren: 0.05 } } };
 const fadeUp = {
@@ -252,9 +252,7 @@ function MCQCard({ index, question }) {
         <span className="quiz-question-number">Question {index + 1}</span>
         <DifficultyBadge level={question.difficulty} />
       </div>
-      <p className={`quiz-question-text ${textClass(question.question)}`.trim()} dir="auto">
-        {question.question}
-      </p>
+      <LangText as="p" className="quiz-question-text" text={question.question} />
 
       <div className="mcq-options">
         {question.options.map((opt, j) => {
@@ -274,9 +272,7 @@ function MCQCard({ index, question }) {
               <span className="mcq-choice-marker">
                 {answered && isCorrect ? <Check size={13} weight="bold" /> : answered && isSelected ? <X size={13} weight="bold" /> : String.fromCharCode(65 + j)}
               </span>
-              <span className={textClass(opt)} dir="auto">
-                {opt}
-              </span>
+              <LangText text={opt} />
             </button>
           );
         })}
@@ -285,9 +281,7 @@ function MCQCard({ index, question }) {
       {answered && question.explanation && (
         <div className="quiz-explanation">
           <strong>Explanation:</strong>{" "}
-          <span className={textClass(question.explanation)} dir="auto">
-            {question.explanation}
-          </span>
+          <LangText text={question.explanation} />
         </div>
       )}
     </motion.div>
@@ -302,9 +296,7 @@ function RevealCard({ index, question, answer, answerLabel }) {
       <div className="quiz-question-head">
         <span className="quiz-question-number">Question {index + 1}</span>
       </div>
-      <p className={`quiz-question-text ${textClass(question)}`.trim()} dir="auto">
-        {question}
-      </p>
+      <LangText as="p" className="quiz-question-text" text={question} />
 
       {revealed ? (
         <motion.div
@@ -314,9 +306,7 @@ function RevealCard({ index, question, answer, answerLabel }) {
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         >
           <strong>{answerLabel}:</strong>{" "}
-          <span className={textClass(answer)} dir="auto">
-            {answer}
-          </span>
+          <LangText text={answer} />
         </motion.div>
       ) : (
         <button type="button" className="ws-btn ws-btn-quiet ws-btn-sm" onClick={() => setRevealed(true)}>

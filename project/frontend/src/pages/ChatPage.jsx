@@ -5,7 +5,7 @@ import { ArrowUp, CaretDown, Check, Copy } from "@phosphor-icons/react";
 import { api, ApiError } from "../api";
 import ErrorBanner from "../components/ErrorBanner";
 import Markdown from "../components/Markdown.jsx";
-import { textClass } from "../utils/urdu";
+import LangText from "../components/LangText";
 
 const SUGGESTIONS = [
   "Summarize the main points of this lecture",
@@ -197,9 +197,7 @@ function ChatExchange({ message, streaming, onStreamDone }) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
       >
-        <div className={`msg-bubble ${textClass(message.question)}`.trim()} dir="auto">
-          {message.question}
-        </div>
+        <LangText as="div" className="msg-bubble" text={message.question} />
       </motion.div>
 
       <motion.div
@@ -241,9 +239,7 @@ function ChatExchange({ message, streaming, onStreamDone }) {
                   <div className="chat-source-meta">
                     Passage {s.chunk_index}, {(s.confidence * 100).toFixed(0)}% match
                   </div>
-                  <div className={`chat-source-text ${textClass(s.text)}`.trim()} dir="auto">
-                    {s.text.slice(0, 220)}...
-                  </div>
+                  <LangText as="div" className="chat-source-text" text={`${s.text.slice(0, 220)}...`} />
                 </div>
               ))}
             </div>

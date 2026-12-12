@@ -6,40 +6,7 @@
    pulling in a markdown dependency. All text is escaped before any
    formatting is applied, so this never injects raw HTML. */
 
-import { textClass } from "../utils/urdu";
-
-function escapeHtml(str) {
-  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-function renderInline(text) {
-  // Order matters: code spans first (so ** inside `code` isn't touched),
-  // then bold, then italic.
-  const escaped = escapeHtml(text);
-  const regex = /`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
-  const parts = [];
-  let lastIndex = 0;
-  let match;
-  let key = 0;
-
-  while ((match = regex.exec(escaped))) {
-    if (match.index > lastIndex) parts.push(escaped.slice(lastIndex, match.index));
-    if (match[1] !== undefined) {
-      parts.push(
-        <code className="md-inline-code" key={key++}>
-          {match[1]}
-        </code>
-      );
-    } else if (match[2] !== undefined) {
-      parts.push(<strong key={key++}>{match[2]}</strong>);
-    } else if (match[3] !== undefined) {
-      parts.push(<em key={key++}>{match[3]}</em>);
-    }
-    lastIndex = regex.lastIndex;
-  }
-  if (lastIndex < escaped.length) parts.push(escaped.slice(lastIndex));
-  return parts;
-}
+import LangText from "./LangText";
 
 function renderBlock(block, key) {
   const lines = block.split("\n").filter((l) => l.length > 0);
@@ -47,14 +14,9 @@ function renderBlock(block, key) {
   if (lines.length > 0 && lines.every((l) => /^\s*[-*]\s+/.test(l))) {
     return (
       <ul className="md-list" dir="auto" key={key}>
-        {lines.map((l, i) => {
-          const item = l.replace(/^\s*[-*]\s+/, "");
-          return (
-            <li key={i} dir="auto" className={textClass(item)}>
-              {renderInline(item)}
-            </li>
-          );
-        })}
+        {lines.map((l, i) => (
+          <LangText as="li" key={i} text={l.replace(/^\s*[-*]\s+/, "")} markup />
+        ))}
       </ul>
     );
   }
@@ -62,14 +24,9 @@ function renderBlock(block, key) {
   if (lines.length > 0 && lines.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
     return (
       <ol className="md-list" dir="auto" key={key}>
-        {lines.map((l, i) => {
-          const item = l.replace(/^\s*\d+[.)]\s+/, "");
-          return (
-            <li key={i} dir="auto" className={textClass(item)}>
-              {renderInline(item)}
-            </li>
-          );
-        })}
+        {lines.map((l, i) => (
+          <LangText as="li" key={i} text={l.replace(/^\s*\d+[.)]\s+/, "")} markup />
+        ))}
       </ol>
     );
   }
@@ -79,19 +36,14 @@ function renderBlock(block, key) {
     const level = headingMatch[1].length;
     const Tag = level === 1 ? "h4" : level === 2 ? "h5" : "h6";
     return (
-      <Tag className={`md-heading ${textClass(headingMatch[2])}`.trim()} dir="auto" key={key}>
-        {renderInline(headingMatch[2])}
-      </Tag>
+      <LangText as={Tag} className="md-heading" key={key} text={headingMatch[2]} markup />
     );
   }
 
   return (
-    <p className={`md-paragraph ${textClass(lines.join(" "))}`.trim()} dir="auto" key={key}>
+    <p className="md-paragraph" key={key}>
       {lines.map((l, i) => (
-        <span key={i}>
-          {renderInline(l)}
-          {i < lines.length - 1 && <br />}
-        </span>
+        <LangText key={i} className="md-line" text={l} markup />
       ))}
     </p>
   );

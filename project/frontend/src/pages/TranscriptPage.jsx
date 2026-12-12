@@ -3,7 +3,10 @@ import { useOutletContext, useParams } from "react-router-dom";
 import { CaretDown, CaretUp, Check, Copy, DownloadSimple, MagnifyingGlass, Minus, Plus, X } from "@phosphor-icons/react";
 import { api, ApiError } from "../api";
 import ErrorBanner from "../components/ErrorBanner";
-import { textClass } from "../utils/urdu";
+import { Lines } from "../components/LangText";
+import ScriptText from "../components/ScriptText";
+import { toBlocks } from "../utils/inlineText";
+import { describeParagraph } from "../utils/urdu";
 import { countMatches, splitByQuery, wordCount } from "../utils/transcriptTools.js";
 
 const SIZES = ["s", "m", "l"];
@@ -42,7 +45,27 @@ export default function TranscriptPage() {
   }, [lectureId]);
 
   const paragraphs = useMemo(() => (text ? text.split(/\n{2,}/).filter((p) => p.trim()) : []), [text]);
-  const total = useMemo(() => countMatches(paragraphs, query), [paragraphs, query]);
+  // Each paragraph is laid out once. Mixed English and Arabic is cut into
+  // blocks (one language per line); search runs over the same pieces so the
+  // match count always agrees with what is highlighted.
+  const docs = useMemo(
+    () =>
+      paragraphs.map((raw) => {
+        const text = raw.trim();
+        const layout = describeParagraph(text, lecture.output_language);
+        const blocks = layout.runs && layout.dir === "ltr" ? toBlocks([{ text, kind: "plain" }]) : null;
+        return { text, layout, blocks };
+      }),
+    [paragraphs, lecture.output_language],
+  );
+  const total = useMemo(
+    () =>
+      docs.reduce(
+        (sum, d) => sum + countMatches(d.blocks ? d.blocks.flatMap((b) => b.runs.map((r) => r.text)) : [d.text], query),
+        0,
+      ),
+    [docs, query],
+  );
   const words = useMemo(() => wordCount(text), [text]);
 
   useEffect(() => {
@@ -184,19 +207,29 @@ export default function TranscriptPage() {
       </p>
 
       <article ref={articleRef} className="transcript-content" data-size={size}>
-        {paragraphs.map((p, i) => (
-          <p key={i} dir="auto" className={`transcript-paragraph ${textClass(p)}`.trim()}>
-            {splitByQuery(p.trim(), query).map((piece, j) => {
-              if (!piece.match) return piece.text;
+        {docs.map(({ text: paragraph, layout, blocks }, i) => {
+          // Wraps matches of the search in <mark>, numbering them in reading order.
+          const highlight = (value, wrap = (x) => x) =>
+            splitByQuery(value, query).map((piece, j) => {
+              if (!piece.match) return <span key={j}>{wrap(piece.text)}</span>;
               const n = hit++;
               return (
                 <mark key={j} data-hit={n} className={n === current ? "is-current" : ""}>
-                  {piece.text}
+                  {wrap(piece.text)}
                 </mark>
               );
-            })}
-          </p>
-        ))}
+            });
+
+          return (
+            <p key={i} dir={layout.dir} className={`transcript-paragraph ${layout.cls}`.trim()}>
+              {blocks ? (
+                <Lines blocks={blocks.map((b) => ({ ...b, runs: b.runs.map((r) => ({ ...r, node: highlight(r.text) })) }))} />
+              ) : (
+                highlight(paragraph, (value) => (layout.runs ? <ScriptText text={value} base={layout.dir} /> : value))
+              )}
+            </p>
+          );
+        })}
       </article>
     </div>
   );

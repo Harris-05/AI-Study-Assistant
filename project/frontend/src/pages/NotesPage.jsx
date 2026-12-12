@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { ArrowsClockwise, DownloadSimple, Notepad } from "@phosphor-icons/react";
 import { api, ApiError } from "../api";
 import ErrorBanner from "../components/ErrorBanner";
-import { textClass } from "../utils/urdu";
+import LangText from "../components/LangText";
 
 const staggerList = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
 const fadeUp = {
@@ -121,22 +121,16 @@ export default function NotesPage() {
           {data.summary && (
             <motion.div className="notes-summary-card" variants={fadeUp}>
               <h2 className="notes-summary-label">Summary</h2>
-              <p dir="auto" className={textClass(data.summary)}>
-                {data.summary}
-              </p>
+              <LangText as="p" text={data.summary} />
             </motion.div>
           )}
 
           {(data.sections || []).map((section, i) => (
             <motion.section key={i} className="notes-section" variants={fadeUp}>
-              <h3 className={`notes-section-heading ${textClass(section.heading)}`.trim()} dir="auto">
-                {section.heading}
-              </h3>
+              <LangText as="h3" className="notes-section-heading" text={section.heading} />
               <ul className="notes-points">
                 {(section.points || []).map((point, j) => (
-                  <li key={j} dir="auto" className={textClass(point)}>
-                    {point}
-                  </li>
+                  <LangText as="li" key={j} text={point} />
                 ))}
               </ul>
             </motion.section>
@@ -148,12 +142,8 @@ export default function NotesPage() {
               <div className="notes-glossary">
                 {data.key_terms.map((kt, i) => (
                   <div key={i} className="notes-term-card">
-                    <div className={`notes-term-name ${textClass(kt.term)}`.trim()} dir="auto">
-                      {kt.term}
-                    </div>
-                    <div className={`notes-term-def ${textClass(kt.definition)}`.trim()} dir="auto">
-                      {kt.definition}
-                    </div>
+                    <LangText as="div" className="notes-term-name" text={kt.term} />
+                    <LangText as="div" className="notes-term-def" text={kt.definition} />
                   </div>
                 ))}
               </div>

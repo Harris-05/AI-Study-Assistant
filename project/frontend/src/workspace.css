@@ -769,9 +769,9 @@ a.lecture-row:hover .lecture-row-side svg { color: var(--ink); }
 
 .transcript-content[data-size="s"] { --urdu-size: 1.15rem; }
 .transcript-content[data-size="l"] { --urdu-size: 1.65rem; }
-.transcript-content[data-size="s"] .transcript-paragraph:not(.urdu-text):not(.arabic-verse) { font-size: 0.94rem; }
-.transcript-content[data-size="l"] .transcript-paragraph:not(.urdu-text):not(.arabic-verse) { font-size: 1.2rem; }
-.transcript-paragraph:not(.urdu-text):not(.arabic-verse) { max-width: 68ch; font-size: 1.02rem; line-height: 1.8; }
+.transcript-content[data-size="s"] .transcript-paragraph:not(.urdu-text):not(.arabic-verse):not(.arabic-text) { font-size: 0.94rem; }
+.transcript-content[data-size="l"] .transcript-paragraph:not(.urdu-text):not(.arabic-verse):not(.arabic-text) { font-size: 1.2rem; }
+.transcript-paragraph:not(.urdu-text):not(.arabic-verse):not(.arabic-text) { max-width: 68ch; font-size: 1.02rem; line-height: 1.8; }
 
 /* ── Notes and quiz ──────────────────────────────────────── */
 .notes-toolbar, .quiz-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
@@ -901,3 +901,37 @@ a.lecture-row:hover .lecture-row-side svg { color: var(--ink); }
   .chat-empty-title { font-size: 1.4rem; }
 }
 @media (max-width: 560px) { .quiz-controls .field { width: auto; flex: 1; min-width: 90px; } .quiz-controls .ws-btn { width: 100%; } }
+
+/* ── Mixed English and Arabic script ─────────────────────────
+   Each paragraph reads in one direction. Arabic and Urdu phrases inside it
+   are isolated runs (ScriptText), so neither language drags the other's
+   words or punctuation out of order. */
+.transcript-paragraph.mixed-text { line-height: 2; text-align: start; }
+.transcript-paragraph.arabic-text {
+  font-family: var(--font-verse);
+  font-size: calc(var(--urdu-size) * 1.1);
+  line-height: 2.1;
+  word-spacing: 0.1em;
+  letter-spacing: 0;
+}
+
+.arabic-run, .urdu-run, .latin-run { unicode-bidi: isolate; }
+.arabic-run, .urdu-run { direction: rtl; line-height: 1; letter-spacing: 0; hyphens: none; }
+.arabic-run { font-family: var(--font-verse); font-size: 1.32em; word-spacing: 0.08em; }
+.urdu-run { font-family: var(--font-urdu); font-size: 1.15em; word-spacing: var(--urdu-word-spacing); }
+.latin-run { direction: ltr; font-family: var(--font-body); }
+.urdu-text .latin-run, .arabic-text .latin-run { font-size: 0.82em; }
+
+/* ── One language per line ────────────────────────────────────
+   Mixed English and Arabic is cut into blocks (LangText / Lines): Arabic
+   reads right to left from the right edge, English left to right from the
+   left, each in its own font, so the two never fight over a line. */
+.lang-line { display: block; }
+.lang-line + .lang-line { margin-top: 0.2em; }
+.lang-line-ar, .lang-line-ur { text-align: right; letter-spacing: 0; hyphens: none; color: var(--ink); }
+.lang-line-ar { font-family: var(--font-verse); font-size: 1.4em; line-height: 1.7; word-spacing: 0.08em; }
+.lang-line-ur { font-family: var(--font-urdu); font-size: 1.2em; line-height: 2.1; word-spacing: var(--urdu-word-spacing); }
+.lang-line-en { text-align: left; }
+.mixed-text .lang-line-en { color: var(--ink-muted); }
+.transcript-paragraph.mixed-text { line-height: 1.8; }
+.md-line { display: block; }
