@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from apps.common.pipeline_bridge import pipeline_config
 from apps.common.throttles import IngestRateThrottle
+from .access import get_owned_lecture, owned_lectures
 from .models import Lecture
 from .serializers import LectureCreateSerializer, LectureSerializer
 from .services import (
@@ -39,7 +40,7 @@ class LectureListCreateView(APIView):
         return super().get_throttles()
 
     def get(self, request):
-        lectures = Lecture.objects.filter(owner_id=request.user.id)
+        lectures = owned_lectures(request)
         return Response(LectureSerializer(lectures, many=True).data)
 
     def post(self, request):
@@ -89,7 +90,7 @@ class LectureListCreateView(APIView):
 
 class LectureDetailView(APIView):
     def get_object(self, request, lecture_id):
-        return get_object_or_404(Lecture, lecture_id=lecture_id, owner_id=request.user.id)
+        return get_owned_lecture(request, lecture_id)
 
     def get(self, request, lecture_id):
         return Response(LectureSerializer(self.get_object(request, lecture_id)).data)
@@ -109,7 +110,7 @@ class LectureTranscriptView(APIView):
     before this field existed."""
 
     def get(self, request, lecture_id):
-        lecture = get_object_or_404(Lecture, lecture_id=lecture_id, owner_id=request.user.id)
+        lecture = get_owned_lecture(request, lecture_id)
 
         if lecture.status != Lecture.STATUS_COMPLETED:
             return Response(
@@ -145,7 +146,7 @@ class LectureAudioLinkView(APIView):
     """GET -- a short-lived signed URL for playing the original recording."""
 
     def get(self, request, lecture_id):
-        lecture = get_object_or_404(Lecture, lecture_id=lecture_id, owner_id=request.user.id)
+        lecture = get_owned_lecture(request, lecture_id)
         if audio_file_for(lecture) is None:
             return Response(
                 {"error": {"code": "audio_unavailable", "message": "The recording for this lecture isn't available."}},

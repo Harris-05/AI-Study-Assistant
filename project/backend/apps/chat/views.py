@@ -1,4 +1,3 @@
-from django.shortcuts import get_object_or_404
 from loguru import logger
 from rest_framework import status
 from rest_framework.response import Response
@@ -6,6 +5,7 @@ from rest_framework.views import APIView
 
 from apps.common.pipeline_bridge import pipeline_chat, pipeline_config
 from apps.common.throttles import ChatRateThrottle
+from apps.lectures.access import get_owned_lecture
 from apps.lectures.models import Lecture
 from apps.lectures.services import ensure_lecture_index
 from .models import ChatMessage
@@ -32,12 +32,12 @@ class LectureChatView(APIView):
         return super().get_throttles()
 
     def get(self, request, lecture_id):
-        lecture = get_object_or_404(Lecture, lecture_id=lecture_id, owner_id=request.user.id)
+        lecture = get_owned_lecture(request, lecture_id)
         messages = lecture.chat_messages.all()
         return Response(ChatMessageSerializer(messages, many=True).data)
 
     def post(self, request, lecture_id):
-        lecture = get_object_or_404(Lecture, lecture_id=lecture_id, owner_id=request.user.id)
+        lecture = get_owned_lecture(request, lecture_id)
         if lecture.status != Lecture.STATUS_COMPLETED:
             return Response(
                 {

@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.common.pipeline_bridge import pipeline_notes
 from apps.common.throttles import NotesRateThrottle
+from apps.lectures.access import get_owned_lecture
 from apps.lectures.models import Lecture
 from .models import Notes
 from .serializers import NotesSerializer
@@ -28,11 +29,11 @@ class LectureNotesListCreateView(APIView):
         return super().get_throttles()
 
     def get(self, request, lecture_id):
-        lecture = get_object_or_404(Lecture, lecture_id=lecture_id, owner_id=request.user.id)
+        lecture = get_owned_lecture(request, lecture_id)
         return Response(NotesSerializer(lecture.notes_generations.all(), many=True).data)
 
     def post(self, request, lecture_id):
-        lecture = get_object_or_404(Lecture, lecture_id=lecture_id, owner_id=request.user.id)
+        lecture = get_owned_lecture(request, lecture_id)
         if lecture.status != Lecture.STATUS_COMPLETED:
             return Response(
                 {
@@ -68,9 +69,8 @@ class LectureNotesExportView(APIView):
     work/notes/ files still being on disk (ephemeral on Render's free tier)."""
 
     def get(self, request, lecture_id, notes_id):
-        notes = get_object_or_404(
-            Notes, lecture__lecture_id=lecture_id, id=notes_id, lecture__owner_id=request.user.id
-        )
+        lecture = get_owned_lecture(request, lecture_id)
+        notes = get_object_or_404(Notes, lecture=lecture, id=notes_id)
         fmt = request.query_params.get("format", "md")
 
         if fmt == "json":

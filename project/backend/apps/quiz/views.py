@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.common.pipeline_bridge import pipeline_quiz
 from apps.common.throttles import QuizRateThrottle
+from apps.lectures.access import get_owned_lecture
 from apps.lectures.models import Lecture
 from apps.lectures.services import ensure_lecture_index
 from .models import Quiz
@@ -29,11 +30,11 @@ class LectureQuizListCreateView(APIView):
         return super().get_throttles()
 
     def get(self, request, lecture_id):
-        lecture = get_object_or_404(Lecture, lecture_id=lecture_id, owner_id=request.user.id)
+        lecture = get_owned_lecture(request, lecture_id)
         return Response(QuizSerializer(lecture.quizzes.all(), many=True).data)
 
     def post(self, request, lecture_id):
-        lecture = get_object_or_404(Lecture, lecture_id=lecture_id, owner_id=request.user.id)
+        lecture = get_owned_lecture(request, lecture_id)
         if lecture.status != Lecture.STATUS_COMPLETED:
             return Response(
                 {
@@ -81,9 +82,8 @@ class LectureQuizExportView(APIView):
     Render's free tier and only meant as a CLI convenience anyway)."""
 
     def get(self, request, lecture_id, quiz_id):
-        quiz = get_object_or_404(
-            Quiz, lecture__lecture_id=lecture_id, id=quiz_id, lecture__owner_id=request.user.id
-        )
+        lecture = get_owned_lecture(request, lecture_id)
+        quiz = get_object_or_404(Quiz, lecture=lecture, id=quiz_id)
         fmt = request.query_params.get("format", "md")
 
         if fmt == "json":
