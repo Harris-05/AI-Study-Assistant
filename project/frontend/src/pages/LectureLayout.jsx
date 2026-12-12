@@ -22,16 +22,21 @@ export default function LectureLayout() {
   const { refresh } = useLectures();
   const [lecture, setLecture] = useState(null);
   const [error, setError] = useState("");
+  const [notFound, setNotFound] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     setLecture(null);
     setError("");
+    setNotFound(false);
     api
       .getLecture(lectureId)
       .then(setLecture)
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Could not load lecture."));
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 404) setNotFound(true);
+        else setError(err instanceof ApiError ? err.message : "Could not load lecture.");
+      });
   }, [lectureId]);
 
   // While a lecture is still being processed, check on it so the page
@@ -64,6 +69,25 @@ export default function LectureLayout() {
       setDeleting(false);
     }
   };
+
+  if (notFound) {
+    return (
+      <div className="workspace-page">
+        <div className="page-col">
+          <div className="empty-panel">
+            <span className="empty-panel-icon">
+              <WarningCircle size={26} />
+            </span>
+            <h2>Lecture not found</h2>
+            <p>It may have been deleted, or the link may be wrong. You can only open lectures from your own account.</p>
+            <Link to="/app" className="ws-btn ws-btn-primary">
+              Back to lectures
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (error) {
     return (

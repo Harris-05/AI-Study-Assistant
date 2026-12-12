@@ -1508,6 +1508,17 @@ button.nav-link {
   padding: 4px 0;
 }
 .footer-col a:hover { color: var(--warm-50); }
+.footer-maker {
+  display: block;
+  color: var(--warm-50);
+  font-size: 0.9rem;
+  padding: 4px 0;
+}
+.footer-col a.footer-contact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
 .footer-bottom {
   border-top: 1px solid rgba(255, 253, 248, 0.12);
@@ -1519,6 +1530,19 @@ button.nav-link {
   font-size: 0.82rem;
   color: rgba(255, 253, 248, 0.45);
 }
+
+/* ── Not found (unknown address) ───────────────────────── */
+.notfound {
+  min-height: calc(100vh - var(--nav-clearance));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+}
+.notfound-app { min-height: 70vh; }
+.notfound-inner { max-width: 460px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.notfound-title { margin: 6px 0 0; font-size: clamp(1.7rem, 4vw, 2.3rem); line-height: 1.15; text-wrap: balance; }
+.notfound-text { margin: 0 0 10px; color: var(--ink-muted, rgba(0, 0, 0, 0.62)); line-height: 1.6; text-wrap: pretty; }
 
 /* ══════════════════════════════════════════════════════════
    Auth screens (login / signup)

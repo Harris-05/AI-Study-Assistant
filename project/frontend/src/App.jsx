@@ -11,6 +11,7 @@ import TranscriptPage from "./pages/TranscriptPage.jsx";
 import ChatPage from "./pages/ChatPage.jsx";
 import QuizPage from "./pages/QuizPage.jsx";
 import NotesPage from "./pages/NotesPage.jsx";
+import NotFoundPage from "./pages/NotFoundPage.jsx";
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
 
       {/* Workspace: sidebar shell, no footer -- one ProtectedRoute guards
@@ -39,7 +41,10 @@ export default function App() {
           <Route path="notes" element={<NotesPage />} />
           <Route path="quiz" element={<QuizPage />} />
           <Route path="chat" element={<ChatPage />} />
+          {/* An unknown tab (a mistyped /app/lectures/<id>/xyz) lands on the transcript. */}
+          <Route path="*" element={<Navigate to="transcript" replace />} />
         </Route>
+        <Route path="*" element={<NotFoundPage inApp />} />
       </Route>
     </Routes>
   );
