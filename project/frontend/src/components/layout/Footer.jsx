@@ -7,11 +7,11 @@ export default function Footer() {
         <div className="footer-top">
           <div>
             <Link to="/" className="brand">
-              <span className="brand-mark">اع</span>
+              <span className="brand-mark">LC</span>
               <span className="brand-name">Lecture Companion</span>
             </Link>
             <p className="footer-tagline">
-              Turns mixed Urdu/English/Arabic lecture recordings into a clean transcript,
+              Turns lecture recordings in many languages into a clean transcript,
               a grounded chat, and revision quizzes.
             </p>
           </div>

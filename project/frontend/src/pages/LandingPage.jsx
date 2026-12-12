@@ -178,7 +178,7 @@ function Hero() {
 
       <div className="container hero-grid" ref={contentRef}>
         <div className="hero-copy">
-          <span className="eyebrow hero-eyebrow">Urdu · English · Arabic — one upload</span>
+          <span className="eyebrow hero-eyebrow">Many languages, one upload</span>
           <h1 className="hero-title">
             {splitWords("Lectures, turned into notes you'll")}
             <span className="reveal-word">
@@ -226,7 +226,8 @@ function PipelinePanel() {
         </div>
         <div className="pipe-langs">
           <span className="pipe-lang">EN</span>
-          <span className="pipe-lang pipe-lang--gold">اردو</span>
+          <span className="pipe-lang pipe-lang--gold">中文</span>
+          <span className="pipe-lang">ES</span>
           <span className="pipe-lang">عربي</span>
         </div>
       </div>
@@ -302,7 +303,7 @@ const STEPS = [
   {
     tag: "02",
     title: "Transcribe",
-    desc: "Speech-to-text runs across Urdu, English, and Arabic in the same clip, correcting script and stripping filler as it goes.",
+    desc: "Speech-to-text works across many languages, even when the speaker switches mid-sentence, and strips filler as it goes.",
     icon: <WaveformIcon />,
   },
   {
@@ -490,7 +491,7 @@ function HowItWorks() {
    dots always visible so its length stays legible. */
 const JOURNEY = [
   { tag: "01", title: "Upload the recording", desc: "A Zoom file, a phone video, or raw audio — no trimming first." },
-  { tag: "02", title: "It becomes a transcript", desc: "Urdu, English and Arabic in the same clip, each kept in its own script." },
+  { tag: "02", title: "It becomes a transcript", desc: "Several languages in the same clip, each kept in its own script." },
   { tag: "03", title: "Notes you can trust", desc: "Structured automatically, and every answer points back at the transcript." },
 ];
 
@@ -639,13 +640,13 @@ function JourneyTranscribe() {
         <span className="jrn-tag-sm">EN</span>Bayes' theorem lets us update a belief…
       </div>
       <div className="jrn-beat jrn-line">
-        <span className="jrn-tag-sm jrn-tag-sm--gold">اردو</span>یعنی نئی معلومات ملنے پر
+        <span className="jrn-tag-sm jrn-tag-sm--gold">ES</span>es decir, al recibir nueva evidencia
       </div>
       <div className="jrn-beat jrn-line">
         <span className="jrn-tag-sm">EN</span>…as new evidence arrives at 24:10.
       </div>
       <div className="jrn-beat jrn-line jrn-line--muted">
-        <span className="jrn-tag-sm jrn-tag-sm--gold">عربي</span>نفس الفكرة بصيغة أخرى
+        <span className="jrn-tag-sm jrn-tag-sm--gold">中文</span>同样的想法，换一种说法
       </div>
     </div>
   );
@@ -695,7 +696,7 @@ function Claims() {
         </div>
 
         <ul className="features-checklist">
-          <li className="features-check-item">Urdu, English and Arabic in one recording</li>
+          <li className="features-check-item">Several languages in one recording</li>
           <li className="features-check-item">Every answer cites its transcript line</li>
           <li className="features-check-item">Quizzes built only from what was taught</li>
           <li className="features-check-item">Says so when the lecture didn't cover it</li>
@@ -727,8 +728,8 @@ const FAQS = [
     a: "A Zoom recording, a phone video, or a raw audio file. No trimming or prep needed first — upload the recording as it came off the device.",
   },
   {
-    q: "Does it handle Urdu and English in the same lecture?",
-    a: "Yes. Urdu, English, and Arabic can appear in the same clip. Urdu that comes back in Hindi script is corrected back to Urdu, and filler is stripped as it goes.",
+    q: "Does it handle more than one language in the same lecture?",
+    a: "Yes. Languages can switch mid-sentence and each stays in its own script. Quoted passages are kept as spoken, and filler is stripped as it goes.",
   },
   {
     q: "How long does processing take?",

@@ -110,7 +110,7 @@ export default function LoginPage() {
 export function AuthSidePanel() {
   return (
     <div className="auth-hero">
-      <span className="eyebrow">Urdu · English · Arabic — one upload</span>
+      <span className="eyebrow">Many languages, one upload</span>
       <h2 className="auth-hero-title">
         Every lecture, turned into a <span className="accent-word">study-ready</span> companion
       </h2>

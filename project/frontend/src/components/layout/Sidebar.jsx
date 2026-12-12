@@ -87,7 +87,7 @@ function SidebarBody({ collapsed, setCollapsed, query, setQuery, groups, user, o
     <>
       <div className="sidebar-top">
         <Link to="/" className="sidebar-brand" aria-label="Lecture Companion home" title="Home">
-          <span className="brand-mark">اع</span>
+          <span className="brand-mark">LC</span>
         </Link>
         {!isDrawer && (
           <button

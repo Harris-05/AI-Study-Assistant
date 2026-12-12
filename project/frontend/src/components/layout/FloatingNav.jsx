@@ -88,7 +88,7 @@ export default function FloatingNav() {
         >
           <div className="floating-nav-inner">
             <Link to="/" className="brand" onClick={() => setOpen(false)}>
-              <span className="brand-mark">اع</span>
+              <span className="brand-mark">LC</span>
               <span className="brand-name">Lecture Companion</span>
             </Link>
 
