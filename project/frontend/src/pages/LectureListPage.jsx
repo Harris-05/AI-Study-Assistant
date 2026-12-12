@@ -17,10 +17,6 @@ const ACCEPTED_EXTENSIONS = [
 
 const EMPTY_FORM = {
   title: "",
-  course: "",
-  instructor: "",
-  semester: "",
-  lecture_date: "",
   output_language: "mixed",
   language_code_hint: "",
   file: null,
@@ -83,10 +79,6 @@ export default function LectureListPage() {
     const fd = new FormData();
     fd.append("file", form.file);
     fd.append("title", form.title || form.file.name);
-    if (form.course) fd.append("course", form.course);
-    if (form.instructor) fd.append("instructor", form.instructor);
-    if (form.semester) fd.append("semester", form.semester);
-    if (form.lecture_date) fd.append("lecture_date", form.lecture_date);
     fd.append("output_language", form.output_language);
     if (form.language_code_hint) fd.append("language_code_hint", form.language_code_hint);
 
@@ -202,44 +194,15 @@ export default function LectureListPage() {
                   )}
                 </label>
 
-                <div className="form-grid">
-                  <div className="field form-wide">
-                    <label htmlFor="lec-title">Title</label>
-                    <input
-                      id="lec-title"
-                      value={form.title}
-                      onChange={setField("title")}
-                      placeholder="OOP Lecture 5, Inheritance"
-                      disabled={uploading}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="lec-course">Course</label>
-                    <input id="lec-course" value={form.course} onChange={setField("course")} disabled={uploading} />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="lec-instructor">Instructor</label>
-                    <input
-                      id="lec-instructor"
-                      value={form.instructor}
-                      onChange={setField("instructor")}
-                      disabled={uploading}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="lec-semester">Semester</label>
-                    <input id="lec-semester" value={form.semester} onChange={setField("semester")} disabled={uploading} />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="lec-date">Lecture date</label>
-                    <input
-                      id="lec-date"
-                      type="date"
-                      value={form.lecture_date}
-                      onChange={setField("lecture_date")}
-                      disabled={uploading}
-                    />
-                  </div>
+                <div className="field">
+                  <label htmlFor="lec-title">Title</label>
+                  <input
+                    id="lec-title"
+                    value={form.title}
+                    onChange={setField("title")}
+                    placeholder="OOP Lecture 5, Inheritance"
+                    disabled={uploading}
+                  />
                 </div>
 
                 <div className="field">
@@ -299,7 +262,7 @@ export default function LectureListPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by title, course or instructor"
+              placeholder="Search lectures"
               aria-label="Search lectures"
             />
           </label>
