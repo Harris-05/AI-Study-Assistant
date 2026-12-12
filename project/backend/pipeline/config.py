@@ -18,6 +18,22 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openai")  # gemini | openai | anthropic
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")  # Gemini: gpt-4o-mini | gpt-4o | gpt-4o-large
 
+# Newer OpenAI models (gpt-5.x, gpt-6.x, o-series) think before answering and
+# only accept the default temperature. Reasoning tokens are billed as output
+# and add delay, so keep this low for text-correction work. One of:
+# none | low | medium | high
+LLM_REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "low")
+_REASONING_MODEL_PREFIXES = ("gpt-5", "gpt-6", "o1", "o3", "o4")
+
+
+def llm_kwargs(temperature: float, model: str | None = None) -> dict:
+    """Settings to pass to ChatOpenAI for this model: a temperature for older
+    models, a reasoning effort instead for the newer ones that reject it."""
+    model = model or LLM_MODEL
+    if model.startswith(_REASONING_MODEL_PREFIXES):
+        return {"reasoning_effort": LLM_REASONING_EFFORT}
+    return {"temperature": temperature}
+
 # ── Output Language ──────────────────────────────────────
 # The language the FINAL cleaned transcript should be written in.
 # Options: "urdu", "english", "arabic", "mixed" (preserve original mix)

@@ -109,7 +109,7 @@ def _get_llm():
     return ChatOpenAI(
         model=config.LLM_MODEL,
         api_key=config.OPENAI_API_KEY,
-        temperature=0.4,  # low temperature: this is correction, not creative writing
+        **config.llm_kwargs(0.4),  # low temperature: this is correction, not creative writing
     )
 
 

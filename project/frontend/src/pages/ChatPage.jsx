@@ -5,6 +5,7 @@ import { api, ApiError } from "../api";
 import { useAuth } from "../context/AuthContext.jsx";
 import ErrorBanner from "../components/ErrorBanner";
 import Markdown from "../components/Markdown.jsx";
+import { textClass } from "../utils/urdu";
 
 export default function ChatPage() {
   useOutletContext(); // lecture available if needed later
@@ -175,7 +176,9 @@ function ChatExchange({ message, userInitial, streaming, onStreamDone }) {
         transition={{ duration: 0.25 }}
       >
         <span className="gpt-avatar gpt-avatar-user">{userInitial}</span>
-        <div className="gpt-content">{message.question}</div>
+        <div className={`gpt-content ${textClass(message.question)}`.trim()} dir="auto">
+          {message.question}
+        </div>
       </motion.div>
       <motion.div
         className="gpt-row gpt-row-assistant"
@@ -204,7 +207,9 @@ function ChatExchange({ message, userInitial, streaming, onStreamDone }) {
                       <div className="chat-source-meta">
                         chunk #{s.chunk_index} · confidence {(s.confidence * 100).toFixed(0)}%
                       </div>
-                      <div className="chat-source-text">{s.text.slice(0, 220)}...</div>
+                      <div className={`chat-source-text ${textClass(s.text)}`.trim()} dir="auto">
+                        {s.text.slice(0, 220)}...
+                      </div>
                     </div>
                   ))}
                 </div>

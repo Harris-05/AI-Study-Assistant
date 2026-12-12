@@ -2653,7 +2653,7 @@ a { color: inherit; }
 .md-content { display: flex; flex-direction: column; gap: 12px; }
 .md-paragraph { margin: 0; }
 .md-heading { margin: 4px 0 0; }
-.md-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.md-list { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 4px; }
 .md-inline-code {
   background: var(--bg-subtle);
   border: 1px solid var(--border);
@@ -2894,4 +2894,58 @@ a { color: inherit; }
   font-size: 0.88rem;
   color: var(--ink-muted);
   line-height: 1.5;
+}
+
+/* ── Urdu & Arabic text ────────────────────────────────────────
+   Urdu is written in Nastaliq: tall, slanted letters that need a larger size,
+   a lot more line height and wider word gaps than Latin text. Letter spacing
+   stays at zero because it would break the joins between letters.
+   Latin letters inside Urdu text keep the normal body font (Inter comes first
+   in the stack; it has no Arabic glyphs, so those fall through to Nastaliq). */
+:root {
+  --font-urdu: "Inter", "Noto Nastaliq Urdu Variable", "Jameel Noori Nastaleeq", serif;
+  --font-verse: "Amiri Quran", "Noto Nastaliq Urdu Variable", "Traditional Arabic", serif;
+  --urdu-size: 1.35rem;
+  --urdu-line-height: 2.15;
+  --urdu-word-spacing: 0.18em;
+}
+
+:is(p, li, div, span, h3, h4, h5, h6).urdu-text {
+  font-family: var(--font-urdu);
+  font-weight: 500;
+  font-size: var(--urdu-size);
+  line-height: var(--urdu-line-height);
+  word-spacing: var(--urdu-word-spacing);
+  letter-spacing: 0;
+  hyphens: none;
+  text-rendering: optimizeLegibility;
+}
+
+/* Quran verses: Naskh style, set apart from the surrounding Urdu. */
+:is(p, li, div).arabic-verse {
+  font-family: var(--font-verse);
+  font-weight: 400;
+  font-size: calc(var(--urdu-size) * 1.25);
+  line-height: 2.2;
+  word-spacing: 0.1em;
+  letter-spacing: 0;
+  text-align: center;
+  color: var(--ink);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 22px;
+  margin: 6px 0;
+}
+
+/* Smaller contexts */
+.chat-source-text.urdu-text { font-size: 1.1rem; line-height: 2; }
+.mcq-choice .urdu-text { font-size: 1.2rem; line-height: 2; }
+.notes-term-def.urdu-text { font-size: 1.15rem; }
+.notes-points li.urdu-text::before { margin-top: 1.15rem; }
+.md-heading.urdu-text, .notes-section-heading.urdu-text { font-weight: 600; }
+.notes-term-name.urdu-text { font-family: var(--font-urdu); font-size: 1.25rem; }
+
+@media (max-width: 640px) {
+  :root { --urdu-size: 1.2rem; }
 }

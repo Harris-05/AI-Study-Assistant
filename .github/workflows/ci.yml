@@ -117,6 +117,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Unit tests
+        run: npm test
+
       # Catches broken imports, syntax errors and missing files before
       # Vercel tries to build the same thing.
       - name: Build

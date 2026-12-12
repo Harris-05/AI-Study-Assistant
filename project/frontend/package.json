@@ -6,9 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test"
   },
   "dependencies": {
+    "@fontsource-variable/noto-nastaliq-urdu": "^5.3.1",
+    "@fontsource/amiri-quran": "^5.3.1",
     "@supabase/supabase-js": "^2.47.10",
     "framer-motion": "^11.11.17",
     "gsap": "^3.12.7",

@@ -3,6 +3,7 @@ import { useOutletContext, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { api, ApiError } from "../api";
 import ErrorBanner from "../components/ErrorBanner";
+import { textClass } from "../utils/urdu";
 
 const staggerList = { hidden: {}, show: { transition: { staggerChildren: 0.05 } } };
 const fadeUp = {
@@ -243,7 +244,9 @@ function MCQCard({ index, question }) {
         <span className="quiz-question-number">Q{index + 1}</span>
         <DifficultyBadge level={question.difficulty} />
       </div>
-      <p className="quiz-question-text">{question.question}</p>
+      <p className={`quiz-question-text ${textClass(question.question)}`.trim()} dir="auto">
+        {question.question}
+      </p>
 
       <div className="mcq-options">
         {question.options.map((opt, j) => {
@@ -261,7 +264,9 @@ function MCQCard({ index, question }) {
               onClick={() => setSelected(j)}
             >
               <span className="mcq-choice-marker">{String.fromCharCode(65 + j)}</span>
-              {opt}
+              <span className={textClass(opt)} dir="auto">
+                {opt}
+              </span>
             </button>
           );
         })}
@@ -269,7 +274,10 @@ function MCQCard({ index, question }) {
 
       {answered && question.explanation && (
         <div className="quiz-explanation">
-          <strong>Explanation:</strong> {question.explanation}
+          <strong>Explanation:</strong>{" "}
+          <span className={textClass(question.explanation)} dir="auto">
+            {question.explanation}
+          </span>
         </div>
       )}
     </motion.div>
@@ -284,7 +292,9 @@ function RevealCard({ index, question, answer, answerLabel }) {
       <div className="quiz-question-head">
         <span className="quiz-question-number">Q{index + 1}</span>
       </div>
-      <p className="quiz-question-text">{question}</p>
+      <p className={`quiz-question-text ${textClass(question)}`.trim()} dir="auto">
+        {question}
+      </p>
 
       {revealed ? (
         <motion.div
@@ -293,7 +303,10 @@ function RevealCard({ index, question, answer, answerLabel }) {
           animate={{ opacity: 1, height: "auto" }}
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         >
-          <strong>{answerLabel}:</strong> {answer}
+          <strong>{answerLabel}:</strong>{" "}
+          <span className={textClass(answer)} dir="auto">
+            {answer}
+          </span>
         </motion.div>
       ) : (
         <button className="btn btn-secondary btn-sm" onClick={() => setRevealed(true)}>

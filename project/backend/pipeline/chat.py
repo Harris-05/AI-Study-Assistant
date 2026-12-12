@@ -146,7 +146,7 @@ def _get_llm(temperature:float=0.0):
     return ChatOpenAI(
         model=config.LLM_MODEL,
         api_key=config.OPENAI_API_KEY,
-        temperature=temperature
+        **config.llm_kwargs(temperature),
     )
 
     if not config.GOOGLE_API_KEY:

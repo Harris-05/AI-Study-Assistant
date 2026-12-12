@@ -3,6 +3,7 @@ import { useOutletContext, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { api, ApiError } from "../api";
 import ErrorBanner from "../components/ErrorBanner";
+import { textClass } from "../utils/urdu";
 
 export default function TranscriptPage() {
   const { lecture } = useOutletContext();
@@ -71,7 +72,7 @@ export default function TranscriptPage() {
         transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
       >
         {paragraphs.map((p, i) => (
-          <p key={i} dir="auto" className="transcript-paragraph">
+          <p key={i} dir="auto" className={`transcript-paragraph ${textClass(p)}`.trim()}>
             {p.trim()}
           </p>
         ))}

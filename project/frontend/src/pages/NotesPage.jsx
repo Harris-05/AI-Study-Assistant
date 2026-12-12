@@ -3,6 +3,7 @@ import { useOutletContext, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { api, ApiError } from "../api";
 import ErrorBanner from "../components/ErrorBanner";
+import { textClass } from "../utils/urdu";
 
 const staggerList = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
 const fadeUp = {
@@ -115,16 +116,22 @@ export default function NotesPage() {
           {data.summary && (
             <motion.div className="card notes-summary-card" variants={fadeUp}>
               <div className="section-eyebrow">Summary</div>
-              <p>{data.summary}</p>
+              <p dir="auto" className={textClass(data.summary)}>
+                {data.summary}
+              </p>
             </motion.div>
           )}
 
           {(data.sections || []).map((section, i) => (
             <motion.div key={i} className="card notes-section-card" variants={fadeUp}>
-              <h3 className="notes-section-heading">{section.heading}</h3>
+              <h3 className={`notes-section-heading ${textClass(section.heading)}`.trim()} dir="auto">
+                {section.heading}
+              </h3>
               <ul className="notes-points">
                 {(section.points || []).map((point, j) => (
-                  <li key={j}>{point}</li>
+                  <li key={j} dir="auto" className={textClass(point)}>
+                    {point}
+                  </li>
                 ))}
               </ul>
             </motion.div>
@@ -136,8 +143,12 @@ export default function NotesPage() {
               <div className="notes-glossary">
                 {data.key_terms.map((kt, i) => (
                   <div key={i} className="notes-term-card">
-                    <div className="notes-term-name">{kt.term}</div>
-                    <div className="notes-term-def">{kt.definition}</div>
+                    <div className={`notes-term-name ${textClass(kt.term)}`.trim()} dir="auto">
+                      {kt.term}
+                    </div>
+                    <div className={`notes-term-def ${textClass(kt.definition)}`.trim()} dir="auto">
+                      {kt.definition}
+                    </div>
                   </div>
                 ))}
               </div>

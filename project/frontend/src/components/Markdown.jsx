@@ -6,6 +6,8 @@
    pulling in a markdown dependency. All text is escaped before any
    formatting is applied, so this never injects raw HTML. */
 
+import { textClass } from "../utils/urdu";
+
 function escapeHtml(str) {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -44,20 +46,30 @@ function renderBlock(block, key) {
 
   if (lines.length > 0 && lines.every((l) => /^\s*[-*]\s+/.test(l))) {
     return (
-      <ul className="md-list" key={key}>
-        {lines.map((l, i) => (
-          <li key={i}>{renderInline(l.replace(/^\s*[-*]\s+/, ""))}</li>
-        ))}
+      <ul className="md-list" dir="auto" key={key}>
+        {lines.map((l, i) => {
+          const item = l.replace(/^\s*[-*]\s+/, "");
+          return (
+            <li key={i} dir="auto" className={textClass(item)}>
+              {renderInline(item)}
+            </li>
+          );
+        })}
       </ul>
     );
   }
 
   if (lines.length > 0 && lines.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
     return (
-      <ol className="md-list" key={key}>
-        {lines.map((l, i) => (
-          <li key={i}>{renderInline(l.replace(/^\s*\d+[.)]\s+/, ""))}</li>
-        ))}
+      <ol className="md-list" dir="auto" key={key}>
+        {lines.map((l, i) => {
+          const item = l.replace(/^\s*\d+[.)]\s+/, "");
+          return (
+            <li key={i} dir="auto" className={textClass(item)}>
+              {renderInline(item)}
+            </li>
+          );
+        })}
       </ol>
     );
   }
@@ -67,14 +79,14 @@ function renderBlock(block, key) {
     const level = headingMatch[1].length;
     const Tag = level === 1 ? "h4" : level === 2 ? "h5" : "h6";
     return (
-      <Tag className="md-heading" key={key}>
+      <Tag className={`md-heading ${textClass(headingMatch[2])}`.trim()} dir="auto" key={key}>
         {renderInline(headingMatch[2])}
       </Tag>
     );
   }
 
   return (
-    <p className="md-paragraph" key={key}>
+    <p className={`md-paragraph ${textClass(lines.join(" "))}`.trim()} dir="auto" key={key}>
       {lines.map((l, i) => (
         <span key={i}>
           {renderInline(l)}

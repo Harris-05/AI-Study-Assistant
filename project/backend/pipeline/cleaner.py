@@ -40,6 +40,9 @@ with Urdu.
    - Never translate technical/academic/CS/engineering terms (e.g. Inheritance, Class, \
 Object, Database, API, Docker, React, Algorithm). Keep them in their original Latin script \
 exactly as said, even inside Urdu or English sentences.
+   - This is for real technical terms and proper names only. When the output language is \
+"urdu", ordinary English words that are not technical terms (for example "highway" or \
+"imagination") must be written in Urdu script or translated, not left in Latin script.
 
 3. PRESERVE ARABIC RELIGIOUS/QURANIC CONTENT ONLY
    - Never translate actual Quranic verses, Hadith, or short Arabic religious expressions \
@@ -54,6 +57,13 @@ Hadith, or common religious phrase? If not, it's Urdu -- translate it per rule 1
    - Correct punctuation, capitalization, grammar, and broken/garbled sentences.
    - Do NOT invent, add, or infer any content that was not said. If a phrase is \
 unintelligible, leave a [inaudible] marker instead of guessing.
+   - URDU READABILITY: write clear, natural Urdu in standard modern spelling (for example \
+لیے, not لئے) with consistent punctuation (۔ ، ؟). Where the speech recognizer clearly \
+misheard a common Urdu word and the surrounding context makes the right word obvious, use the \
+right word. Split very long run-on sentences into shorter ones where the meaning allows. Keep \
+the speaker's own wording: do not paraphrase, summarize or simplify.
+   - When the speaker recites a Quranic verse, keep the verse as its own sentence, fully \
+separate from the Urdu translation or explanation that comes after it.
 
 5. PARAGRAPHS
    - Group related sentences into logical paragraphs (topic-based), not one sentence per line.
@@ -190,7 +200,7 @@ def _get_llm():
     return ChatOpenAI(
         model=config.LLM_MODEL,
         api_key=config.OPENAI_API_KEY,
-        temperature=0.0,  # low temperature: this is correction, not creative writing
+        **config.llm_kwargs(0.0),  # low temperature: this is correction, not creative writing
     )
 
 
@@ -238,7 +248,9 @@ def chunk_text(text: str, chunk_size: int, overlap: int) -> list[str]:
 
         # try to break on a sentence boundary near the end, not mid-word
         if end < len(text):
-            for boundary in [". ", "۔ ", "؟ ", "! ", "\n\n"]:
+            # Raw speech-to-text has no punctuation, so fall back to a space
+            # rather than cutting a word in half.
+            for boundary in [". ", "۔ ", "؟ ", "! ", "\n\n", " "]:
                 idx = text.rfind(boundary, start, end)
                 if idx != -1 and idx > start:
                     end = idx + len(boundary)
@@ -265,7 +277,9 @@ def clean_transcript(raw_text: str, output_language: str | None = None) -> str:
     output_language = output_language or config.OUTPUT_LANGUAGE
     chain = _build_chain()
 
-    chunks = chunk_text(raw_text, config.CLEAN_CHUNK_CHAR_SIZE, config.CLEAN_CHUNK_OVERLAP)
+    # No overlap: every chunk is cleaned and then joined, so overlapping text
+    # would appear twice in the result. Continuity comes from previous_context.
+    chunks = chunk_text(raw_text, config.CLEAN_CHUNK_CHAR_SIZE, 0)
     logger.info(f"Cleaning transcript in {len(chunks)} chunk(s), output_language={output_language}")
 
     cleaned_parts = []
@@ -298,7 +312,7 @@ def _enforce_output_language(cleaned_text: str, output_language: str) -> str:
     untouched. Chunked the same way as the main pass so it stays within
     context limits on long transcripts."""
     enforce_chain = _build_enforce_chain()
-    chunks = chunk_text(cleaned_text, config.CLEAN_CHUNK_CHAR_SIZE, config.CLEAN_CHUNK_OVERLAP)
+    chunks = chunk_text(cleaned_text, config.CLEAN_CHUNK_CHAR_SIZE, 0)  # no overlap: see clean_transcript
     logger.info(f"Enforcing output_language='{output_language}' in {len(chunks)} chunk(s) (second pass)")
 
     fixed_parts = []

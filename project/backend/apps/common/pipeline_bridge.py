@@ -18,6 +18,7 @@ import config as pipeline_config
 import audio_extractor
 import transcriber
 import cleaner
+import readability
 import chunker
 import vectorstore
 import chat as pipeline_chat
@@ -30,6 +31,7 @@ __all__ = [
     "audio_extractor",
     "transcriber",
     "cleaner",
+    "readability",
     "chunker",
     "vectorstore",
     "pipeline_chat",

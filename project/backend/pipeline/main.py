@@ -29,6 +29,7 @@ import config
 import audio_extractor
 import transcriber
 import cleaner
+import readability
 import uploader
 import vectorstore
 
@@ -104,6 +105,8 @@ def run_pipeline(input_path: str, lecture_id: str | None = None, language_code: 
 
     # ── Stage 3: Raw Transcript -> Clean Transcript ──────────
     clean_text = cleaner.clean_transcript(raw_text, output_language=output_language)
+    # Final layout pass: separate verses, split long paragraphs, tidy Urdu spelling.
+    clean_text = readability.format_readable(clean_text, output_language or config.OUTPUT_LANGUAGE)
     clean_path = cleaner.save_clean_transcript(clean_text, lecture_id)
 
     # ── Stage 4: Clean Transcript -> Vector Store (RAG-ready) ─
